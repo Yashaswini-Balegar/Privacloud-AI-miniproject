@@ -80,9 +80,9 @@ export default function Login() {
             </div>
           </div>
           <div className="flex items-center justify-center space-x-1.5">
-            <h1 className="text-2xl font-extrabold text-white tracking-wider">AI CLOUD DRIVE</h1>
+            <h1 className="text-2xl font-extrabold text-white tracking-wider">Privacloud AI</h1>
           </div>
-          <p className="text-xs text-slate-400 mt-1">Privacy-Aware Cloud Storage</p>
+          <p className="text-xs text-slate-400 mt-1">Secure File Vault</p>
         </div>
 
         {/* Tab Switcher */}

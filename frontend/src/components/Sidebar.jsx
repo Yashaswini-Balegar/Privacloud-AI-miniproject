@@ -62,11 +62,11 @@ export default function Sidebar({ quota }) {
           </div>
           <div className="min-w-0">
             <div className="flex items-center space-x-1.5">
-              <span className="font-extrabold text-sm tracking-wider text-white">AI CLOUD DRIVE</span>
+              <span className="font-extrabold text-sm tracking-wider text-white">Privacloud AI</span>
             </div>
             <p className="text-[10px] text-slate-400 tracking-tight truncate flex items-center space-x-1">
               <Lock className="w-2.5 h-2.5 text-emerald-400 inline shrink-0" />
-              <span>Privacy-Aware Cloud Storage</span>
+              <span>Secure File Vault</span>
             </p>
           </div>
         </div>

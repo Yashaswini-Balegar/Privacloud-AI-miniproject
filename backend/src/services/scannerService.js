@@ -35,6 +35,7 @@ export async function scanDocument(imageBuffer) {
   // Step 2: Advanced Word-Sequence Aadhaar Detection (Catches 3 consecutive 4-digit words)
   for (const block of blocks) {
     const words = block.words || [];
+    let blockHasAadhaarTriple = false;
 
     // Check for 3 consecutive 4-digit words (e.g. "1234" "5678" "9012" or "XXXX" "XXXX" "1234")
     for (let i = 0; i <= words.length - 3; i++) {
@@ -49,6 +50,7 @@ export async function scanDocument(imageBuffer) {
 
       if (isAadhaarTriple) {
         if (counts.aadhaar === 0) counts.aadhaar = 1;
+        blockHasAadhaarTriple = true;
 
         detectedSensitiveBoxes.push({
           type: 'aadhaar',
@@ -66,25 +68,27 @@ export async function scanDocument(imageBuffer) {
 
     // Step 3: Match line and word blocks for PAN, Phone, Email, and regex Aadhaar
     const normalizedLine = block.text.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ');
-    let lineHasSensitive = false;
+    const matchedLineTypes = [];
 
     for (const [piiType, regex] of Object.entries(PII_PATTERNS)) {
       if (new RegExp(regex.source, regex.flags).test(normalizedLine)) {
-        lineHasSensitive = true;
+        matchedLineTypes.push(piiType);
         if (counts[piiType] === 0) counts[piiType] = 1;
-        break;
       }
     }
 
     // Check for Aadhaar keywords on line ("aadhaar", "uidai", "आधार")
     const isAadhaarContext = /aadhaar|aadhar|uidai|आधार|mera aadhaar/i.test(normalizedLine);
     if (isAadhaarContext && /\d{4}/.test(normalizedLine)) {
-      lineHasSensitive = true;
+      if (!matchedLineTypes.includes('aadhaar')) matchedLineTypes.push('aadhaar');
       if (counts.aadhaar === 0) counts.aadhaar = 1;
     }
 
-    if (lineHasSensitive) {
-      let matchedAnyWord = false;
+    if (matchedLineTypes.length > 0) {
+      const matchedWordTypes = new Set();
+      if (blockHasAadhaarTriple) {
+        matchedWordTypes.add('aadhaar');
+      }
 
       for (const word of words) {
         for (const [piiType, regex] of Object.entries(PII_PATTERNS)) {
@@ -93,13 +97,14 @@ export async function scanDocument(imageBuffer) {
               type: piiType,
               bbox: word.bbox
             });
-            matchedAnyWord = true;
+            matchedWordTypes.add(piiType);
           }
         }
       }
 
-      // If word-level didn't catch due to spaces across tokens, mask the line
-      if (!matchedAnyWord) {
+      // If any matched PII type wasn't caught at word-level (e.g. spaces across tokens), mask the line
+      const hasUnmatchedLineType = matchedLineTypes.some(type => !matchedWordTypes.has(type));
+      if (hasUnmatchedLineType) {
         detectedSensitiveBoxes.push({
           type: 'sensitive_line',
           bbox: block.bbox
@@ -108,15 +113,22 @@ export async function scanDocument(imageBuffer) {
     }
   }
 
-  // Step 4: Calculate risk score and level
-  const { riskScore, riskLevel } = calculateRisk(counts);
+  // Step 4: Calculate risk score, level, and reason
+  const { riskLevel, riskReason } = calculateRisk(counts);
+  const riskScore =
+    (counts.aadhaar * 40) +
+    (counts.pan * 30) +
+    (counts.phone * 10) +
+    (counts.email * 10);
+  const hasSensitiveData = riskLevel !== 'NONE' || riskScore > 0;
 
   return {
     riskScore,
     riskLevel,
+    riskReason,
     counts,
     detectedSensitiveBoxes,
-    hasSensitiveData: riskScore > 0,
+    hasSensitiveData,
     fullTextLength: fullText.length
   };
 }
