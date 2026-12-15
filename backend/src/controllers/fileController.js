@@ -1,8 +1,9 @@
 import crypto from 'crypto';
 import { isConfigured, supabase, STORAGE_BUCKET, localStore, USER_QUOTA_BYTES, MAX_FILE_SIZE_BYTES } from '../config/supabase.js';
+import { recordAuditEvent } from '../services/auditService.js';
 
 /**
- * Upload a document to private storage & enforce 100MB per-user quota
+ * Upload a document to private storage and enforce the configured per-user quota (10 GB by default).
  */
 export async function uploadFile(req, res) {
   try {
@@ -41,9 +42,10 @@ export async function uploadFile(req, res) {
     }
 
     if (currentUsed + sizeBytes > USER_QUOTA_BYTES) {
+      const quotaGb = (USER_QUOTA_BYTES / (1024 * 1024 * 1024)).toFixed(1);
       return res.status(400).json({
         success: false,
-        error: `Storage quota exceeded. You have used ${(currentUsed / (1024 * 1024)).toFixed(1)} MB of your 100 MB quota.`
+        error: `Storage quota exceeded. You have used ${(currentUsed / (1024 * 1024)).toFixed(1)} MB of your ${quotaGb} GB quota.`
       });
     }
 
@@ -82,14 +84,14 @@ export async function uploadFile(req, res) {
 
       if (dbErr) throw new Error(`Database error: ${dbErr.message}`);
 
-      // Log Security Event
-      await supabase.from('security_events').insert([{
-        user_id: userId,
-        file_id: fileId,
-        event_type: 'FILE_UPLOAD',
-        event_status: 'SUCCESS',
-        safe_metadata: { filename: originalName, size_bytes: sizeBytes, mime_type: mimeType }
-      }]);
+      // Log Dual-Layer Security Event
+      await recordAuditEvent({
+        userId,
+        fileId,
+        eventType: 'FILE_UPLOAD',
+        eventStatus: 'SUCCESS',
+        safeMetadata: { filename: originalName, size_bytes: sizeBytes, mime_type: mimeType }
+      });
 
       return res.status(201).json({
         success: true,
@@ -100,12 +102,12 @@ export async function uploadFile(req, res) {
       await localStore.uploadFile(storagePathOriginal, fileBuffer, mimeType);
       const inserted = await localStore.insertFile(fileRecord);
 
-      await localStore.recordSecurityEvent({
-        user_id: userId,
-        file_id: fileId,
-        event_type: 'FILE_UPLOAD',
-        event_status: 'SUCCESS',
-        safe_metadata: { filename: originalName, size_bytes: sizeBytes, mime_type: mimeType }
+      await recordAuditEvent({
+        userId,
+        fileId,
+        eventType: 'FILE_UPLOAD',
+        eventStatus: 'SUCCESS',
+        safeMetadata: { filename: originalName, size_bytes: sizeBytes, mime_type: mimeType }
       });
 
       return res.status(201).json({
@@ -176,7 +178,7 @@ export async function getFile(req, res) {
         .eq('id', id)
         .eq('user_id', userId)
         .single();
-      if (error || !file) return res.status(404).json({ success: false, error: 'File not found' });
+      if (error || !data) return res.status(404).json({ success: false, error: 'File not found' });
       file = data;
     } else {
       file = await localStore.getFileById(id);
@@ -215,7 +217,15 @@ export async function deleteFile(req, res) {
       if (file.storage_path_masked) pathsToRemove.push(file.storage_path_masked);
 
       await supabase.storage.from(STORAGE_BUCKET).remove(pathsToRemove);
-      await supabase.from('files').delete().eq('id', id);
+      await supabase.from('files').delete().eq('id', id).eq('user_id', userId);
+
+      await recordAuditEvent({
+        userId,
+        fileId: null,
+        eventType: 'FILE_DELETE',
+        eventStatus: 'INFO',
+        safeMetadata: { deleted_file_id: id, filename: file.filename }
+      });
 
       return res.json({ success: true, message: 'File deleted permanently' });
     } else {
@@ -224,6 +234,15 @@ export async function deleteFile(req, res) {
         return res.status(404).json({ success: false, error: 'File not found or unauthorized' });
       }
       await localStore.deleteFile(id);
+
+      await recordAuditEvent({
+        userId,
+        fileId: null,
+        eventType: 'FILE_DELETE',
+        eventStatus: 'INFO',
+        safeMetadata: { deleted_file_id: id, filename: file.filename }
+      });
+
       return res.json({ success: true, message: 'File deleted permanently' });
     }
   } catch (err) {

@@ -8,8 +8,8 @@ export default function RiskBadge({ level = 'NONE', size = 'sm' }) {
 
   if (norm === 'HIGH') {
     return (
-      <span className={`inline-flex items-center rounded-full font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 ${sizeClasses}`}>
-        <AlertTriangle className="w-3.5 h-3.5 mr-1 text-rose-400 animate-pulse" />
+      <span className={`inline-flex items-center rounded-full font-medium bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA] ${sizeClasses}`}>
+        <AlertTriangle className="w-3.5 h-3.5 mr-1 text-[#B91C1C]" />
         HIGH RISK (5m TTL)
       </span>
     );
@@ -17,8 +17,8 @@ export default function RiskBadge({ level = 'NONE', size = 'sm' }) {
 
   if (norm === 'MEDIUM') {
     return (
-      <span className={`inline-flex items-center rounded-full font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30 ${sizeClasses}`}>
-        <AlertCircle className="w-3.5 h-3.5 mr-1 text-amber-400" />
+      <span className={`inline-flex items-center rounded-full font-medium bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] ${sizeClasses}`}>
+        <AlertCircle className="w-3.5 h-3.5 mr-1 text-[#92400E]" />
         MEDIUM RISK (10m TTL)
       </span>
     );
@@ -26,16 +26,16 @@ export default function RiskBadge({ level = 'NONE', size = 'sm' }) {
 
   if (norm === 'LOW') {
     return (
-      <span className={`inline-flex items-center rounded-full font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 ${sizeClasses}`}>
-        <ShieldCheck className="w-3.5 h-3.5 mr-1 text-emerald-400" />
+      <span className={`inline-flex items-center rounded-full font-medium bg-[#DCFCE7] text-[#166534] border border-[#BBF7D0] ${sizeClasses}`}>
+        <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#166534]" />
         LOW RISK (15m TTL)
       </span>
     );
   }
 
   return (
-    <span className={`inline-flex items-center rounded-full font-medium bg-slate-800 text-slate-400 border border-slate-700 ${sizeClasses}`}>
-      <CheckCircle className="w-3.5 h-3.5 mr-1 text-slate-500" />
+    <span className={`inline-flex items-center rounded-full font-medium bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0] ${sizeClasses}`}>
+      <CheckCircle className="w-3.5 h-3.5 mr-1 text-[#475569]" />
       NO PII DETECTED
     </span>
   );

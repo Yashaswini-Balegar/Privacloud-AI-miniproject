@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS public.shares (
     otp_hash TEXT,
     otp_expires_at TIMESTAMPTZ,
     otp_attempts INTEGER NOT NULL DEFAULT 0,
+    otp_verification_hash TEXT,
+    otp_verification_expires_at TIMESTAMPTZ,
     expires_at TIMESTAMPTZ NOT NULL,
     status TEXT NOT NULL DEFAULT 'CREATED' CHECK (status IN ('CREATED', 'OTP_PENDING', 'VERIFIED', 'DOWNLOADING', 'USED', 'EXPIRED', 'REVOKED')),
     verified_at TIMESTAMPTZ,
@@ -41,21 +43,29 @@ CREATE TABLE IF NOT EXISTS public.shares (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.shares ADD COLUMN IF NOT EXISTS otp_verification_hash TEXT;
+ALTER TABLE public.shares ADD COLUMN IF NOT EXISTS otp_verification_expires_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS idx_shares_token_hash ON public.shares(token_hash);
 CREATE INDEX IF NOT EXISTS idx_shares_file_id ON public.shares(file_id);
 CREATE INDEX IF NOT EXISTS idx_shares_status ON public.shares(status);
 
--- 3. Security Events Table (Audit Log)
+-- 3. Security Events Table (Layer 2: Protected Security Audit Trail - Immutable for users)
 CREATE TABLE IF NOT EXISTS public.security_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID,
     file_id UUID REFERENCES public.files(id) ON DELETE SET NULL,
     share_id UUID REFERENCES public.shares(id) ON DELETE SET NULL,
     event_type TEXT NOT NULL CHECK (event_type IN (
-        'FILE_UPLOAD', 'SCAN_COMPLETED', 'MASK_CREATED', 
-        'SHARE_CREATED', 'SHARE_REVOKED', 'OTP_REQUESTED', 
-        'OTP_VERIFIED', 'OTP_REJECTED', 'DOWNLOAD_COMPLETED', 
-        'ACCESS_DENIED', 'LINK_EXPIRED'
+        'FILE_UPLOAD', 'FILE_DELETE', 'SCAN_COMPLETED', 'MASK_CREATED',
+        'SHARE_CREATED', 'SHARE_REVOKED', 'TRANSFER_VIEWED', 'OTP_REQUESTED',
+        'OTP_VERIFIED', 'OTP_REJECTED', 'DOWNLOAD_COMPLETED',
+        'ACCESS_DENIED', 'LINK_EXPIRED',
+        'AUTH_SIGNUP', 'AUTH_LOGIN', 'AUTH_FAILURE',
+        'PASSWORD_RESET_REQUESTED', 'PASSWORD_RESET_COMPLETED', 'PASSWORD_RESET_FAILED',
+        'PASSWORD_CHANGED', 'PASSWORD_CHANGE_FAILED',
+        'AUDIT_EVENT_ARCHIVED', 'AUDIT_EVENT_RESTORED',
+        'AUDIT_EVENT_DELETED', 'AUDIT_HISTORY_CLEARED', 'AUDIT_EXPORTED'
     )),
     event_status TEXT NOT NULL CHECK (event_status IN ('SUCCESS', 'FAILURE', 'WARNING', 'INFO')),
     safe_metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -66,6 +76,40 @@ CREATE INDEX IF NOT EXISTS idx_security_events_user_id ON public.security_events
 CREATE INDEX IF NOT EXISTS idx_security_events_type ON public.security_events(event_type);
 CREATE INDEX IF NOT EXISTS idx_security_events_created_at ON public.security_events(created_at DESC);
 
+ALTER TABLE public.security_events DROP CONSTRAINT IF EXISTS security_events_event_type_check;
+ALTER TABLE public.security_events
+    ADD CONSTRAINT security_events_event_type_check CHECK (event_type IN (
+        'FILE_UPLOAD', 'FILE_DELETE', 'SCAN_COMPLETED', 'MASK_CREATED',
+        'SHARE_CREATED', 'SHARE_REVOKED', 'TRANSFER_VIEWED', 'OTP_REQUESTED',
+        'OTP_VERIFIED', 'OTP_REJECTED', 'DOWNLOAD_COMPLETED',
+        'ACCESS_DENIED', 'LINK_EXPIRED',
+        'AUTH_SIGNUP', 'AUTH_LOGIN', 'AUTH_FAILURE',
+        'PASSWORD_RESET_REQUESTED', 'PASSWORD_RESET_COMPLETED', 'PASSWORD_RESET_FAILED',
+        'PASSWORD_CHANGED', 'PASSWORD_CHANGE_FAILED',
+        'AUDIT_EVENT_ARCHIVED', 'AUDIT_EVENT_RESTORED',
+        'AUDIT_EVENT_DELETED', 'AUDIT_HISTORY_CLEARED', 'AUDIT_EXPORTED'
+    ));
+
+-- 4. Personal Activity History Table (Layer 1: User-Manageable Activity History)
+CREATE TABLE IF NOT EXISTS public.personal_activity_history (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    source_event_id UUID REFERENCES public.security_events(id) ON DELETE SET NULL,
+    file_id UUID REFERENCES public.files(id) ON DELETE SET NULL,
+    share_id UUID REFERENCES public.shares(id) ON DELETE SET NULL,
+    event_type TEXT NOT NULL,
+    event_category TEXT NOT NULL DEFAULT 'SECURITY',
+    event_status TEXT NOT NULL CHECK (event_status IN ('SUCCESS', 'FAILURE', 'WARNING', 'INFO')),
+    safe_metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_archived BOOLEAN NOT NULL DEFAULT false,
+    archived_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_personal_activity_user_archived_created
+    ON public.personal_activity_history(user_id, is_archived, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_personal_activity_type ON public.personal_activity_history(event_type);
+
 -- ====================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ====================================================================
@@ -73,6 +117,7 @@ CREATE INDEX IF NOT EXISTS idx_security_events_created_at ON public.security_eve
 ALTER TABLE public.files ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shares ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.security_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.personal_activity_history ENABLE ROW LEVEL SECURITY;
 
 -- Files Policies
 DROP POLICY IF EXISTS "Users can view their own files" ON public.files;
@@ -106,15 +151,59 @@ CREATE POLICY "Users can view shares for their files"
         )
     );
 
--- Security Events Policies
+-- Security Events Policies (Layer 2: Read-Only for Owner; no UPDATE/DELETE allowed for users)
 DROP POLICY IF EXISTS "Users can view their own security events" ON public.security_events;
 CREATE POLICY "Users can view their own security events"
     ON public.security_events FOR SELECT
     TO authenticated
     USING (auth.uid() = user_id);
 
+-- Personal Activity History Policies (Layer 1: Full owner-only management)
+DROP POLICY IF EXISTS "Users can view their own personal activity" ON public.personal_activity_history;
+CREATE POLICY "Users can view their own personal activity"
+    ON public.personal_activity_history FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert their own personal activity" ON public.personal_activity_history;
+CREATE POLICY "Users can insert their own personal activity"
+    ON public.personal_activity_history FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update their own personal activity" ON public.personal_activity_history;
+CREATE POLICY "Users can update their own personal activity"
+    ON public.personal_activity_history FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete their own personal activity" ON public.personal_activity_history;
+CREATE POLICY "Users can delete their own personal activity"
+    ON public.personal_activity_history FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
 -- Atomic RPC Function for One-Time Download Claim (Prevents race conditions)
-CREATE OR REPLACE FUNCTION claim_share_download(p_token_hash TEXT, p_email TEXT)
+CREATE OR REPLACE FUNCTION public.claim_share_download(p_token_hash TEXT, p_email TEXT)
+RETURNS TABLE (
+    share_id UUID,
+    file_id UUID,
+    storage_path_masked TEXT,
+    filename TEXT
+) AS $$
+BEGIN
+    RAISE EXCEPTION 'OTP_PROOF_REQUIRED';
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public;
+
+REVOKE ALL ON FUNCTION public.claim_share_download(TEXT, TEXT) FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.claim_share_download(
+    p_token_hash TEXT,
+    p_email TEXT,
+    p_verification_hash TEXT
+)
 RETURNS TABLE (
     share_id UUID,
     file_id UUID,
@@ -152,7 +241,10 @@ BEGIN
         RAISE EXCEPTION 'EMAIL_MISMATCH';
     END IF;
 
-    IF v_share.status <> 'VERIFIED' THEN
+    IF v_share.status <> 'VERIFIED'
+        OR v_share.otp_verification_hash IS DISTINCT FROM p_verification_hash
+        OR v_share.otp_verification_expires_at IS NULL
+        OR now() >= v_share.otp_verification_expires_at THEN
         RAISE EXCEPTION 'OTP_NOT_VERIFIED';
     END IF;
 
@@ -163,10 +255,16 @@ BEGIN
 
     -- Mark share as USED atomically
     UPDATE public.shares
-    SET status = 'USED', used_at = now()
+    SET status = 'USED',
+        used_at = now(),
+        otp_verification_hash = NULL,
+        otp_verification_expires_at = NULL
     WHERE id = v_share.id;
 
     RETURN QUERY
     SELECT v_share.id, v_file.id, v_file.storage_path_masked, v_file.filename;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public;
+
+REVOKE ALL ON FUNCTION public.claim_share_download(TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_share_download(TEXT, TEXT, TEXT) TO service_role;

@@ -101,18 +101,18 @@ export default function SecureSharing({ files = [] }) {
     <div className="p-8 max-w-7xl mx-auto space-y-6">
       
       {/* Page Header */}
-      <div className="pb-2 border-b border-cosmic-border/60">
+      <div className="pb-2 border-b border-[#E2E8F0]">
         <div className="flex items-center space-x-2">
-          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
+          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
             EPHEMERAL EXCHANGE
           </span>
-          <span className="text-slate-400 text-xs">• Zero-Trust Protocol</span>
+          <span className="text-[#475569] text-xs">• Zero-Trust Protocol</span>
         </div>
-        <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2.5 mt-1">
-          <Share2 className="w-6 h-6 text-violet-400" />
+        <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight flex items-center space-x-2.5 mt-1">
+          <Share2 className="w-6 h-6 text-[#0F766E]" />
           <span>Secure One-to-One File Sharing</span>
         </h1>
-        <p className="text-xs text-slate-400 mt-1">
+        <p className="text-xs text-[#475569] mt-1">
           Issue cryptographically signed one-time sharing links with mandatory recipient email validation, 6-digit dynamic OTP verification, and atomic self-destruct after first download.
         </p>
       </div>
@@ -124,16 +124,16 @@ export default function SecureSharing({ files = [] }) {
         <div className="lg:col-span-5 space-y-4">
           
           <div className="cyber-panel-elevated rounded-2xl p-6 space-y-5">
-            <div className="flex items-center space-x-2 pb-3 border-b border-cosmic-border/60">
-              <Lock className="w-4 h-4 text-cyan-400" />
-              <h2 className="text-sm font-bold text-white tracking-tight">
+            <div className="flex items-center space-x-2 pb-3 border-b border-[#E2E8F0]">
+              <Lock className="w-4 h-4 text-[#0F766E]" />
+              <h2 className="text-sm font-bold text-[#0F172A] tracking-tight">
                 Create One-Time Share
               </h2>
             </div>
 
             {error && (
-              <div className="p-3 bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs rounded-xl flex items-center space-x-2">
-                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <div className="p-3 bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-xs rounded-xl flex items-center space-x-2">
+                <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0" />
                 <span>{error}</span>
               </div>
             )}
@@ -142,18 +142,18 @@ export default function SecureSharing({ files = [] }) {
               
               {/* File Selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-mono text-slate-400 font-semibold">
+                <label className="text-xs font-mono text-[#475569] font-semibold">
                   SELECT VAULT DOCUMENT:
                 </label>
                 {files.length === 0 ? (
-                  <p className="text-xs text-slate-400 p-3 bg-cosmic-950/80 rounded-xl border border-cosmic-border">
+                  <p className="text-xs text-[#475569] p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
                     No files available in vault.
                   </p>
                 ) : (
                   <select
                     value={selectedFileId}
                     onChange={(e) => setSelectedFileId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-cosmic-950 border border-cosmic-border rounded-xl text-xs text-slate-200 focus:outline-none focus:border-violet-500 font-mono"
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] focus:outline-none focus:border-[#0369A1] focus:ring-2 focus:ring-[#0369A1]/20 font-mono"
                   >
                     {files.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -166,38 +166,38 @@ export default function SecureSharing({ files = [] }) {
 
               {/* Recipient Email Input */}
               <div className="space-y-1.5">
-                <label className="text-xs font-mono text-slate-400 font-semibold flex items-center justify-between">
+                <label className="text-xs font-mono text-[#475569] font-semibold flex items-center justify-between">
                   <span>AUTHORIZED RECIPIENT EMAIL:</span>
-                  <span className="text-[10px] text-cyan-400 font-normal">Single Recipient Only</span>
+                  <span className="text-[10px] text-[#0F766E] font-normal">Single Recipient Only</span>
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <Mail className="w-4 h-4 text-[#475569] absolute left-3.5 top-3" />
                   <input
                     type="email"
                     required
                     value={recipientEmail}
                     onChange={(e) => setRecipientEmail(e.target.value)}
                     placeholder="receiver@company.com"
-                    className="w-full pl-9 pr-4 py-2.5 bg-cosmic-950 border border-cosmic-border rounded-xl text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:border-violet-500 font-medium"
+                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#0369A1] focus:ring-2 focus:ring-[#0369A1]/20 font-medium"
                   />
                 </div>
               </div>
 
               {/* Dynamic Risk TTL Summary */}
               {currentFile && (
-                <div className="p-3.5 rounded-xl bg-cosmic-950/80 border border-cosmic-border space-y-2 text-xs">
+                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400 font-mono text-[11px]">Enforced Expiration:</span>
-                    <span className="font-mono text-cyan-300 font-bold">{ttlMinutes} Minutes TTL</span>
+                    <span className="text-[#475569] font-mono text-[11px]">Enforced Expiration:</span>
+                    <span className="font-mono text-[#0F766E] font-bold">{ttlMinutes} Minutes TTL</span>
                   </div>
 
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400 font-mono">Document Risk:</span>
+                    <span className="text-[#475569] font-mono">Document Risk:</span>
                     <RiskBadge level={riskLevel} size="sm" />
                   </div>
 
-                  <div className="pt-2 border-t border-cosmic-border/60 text-[10px] text-slate-400 font-mono flex items-center space-x-1.5">
-                    <Clock className="w-3.5 h-3.5 text-violet-400" />
+                  <div className="pt-2 border-t border-[#E2E8F0] text-[10px] text-[#475569] font-mono flex items-center space-x-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#0369A1]" />
                     <span>Countdown starts when token is generated.</span>
                   </div>
                 </div>
@@ -207,7 +207,7 @@ export default function SecureSharing({ files = [] }) {
               <button
                 type="submit"
                 disabled={loading || !selectedFileId || !recipientEmail}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 disabled:opacity-50 text-white font-bold text-xs shadow-violet-glow flex items-center justify-center space-x-2 transition-all active:scale-[0.98]"
+                className="w-full py-3 rounded-xl bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center space-x-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] focus-visible:ring-offset-2"
               >
                 {loading ? (
                   <>
@@ -216,7 +216,7 @@ export default function SecureSharing({ files = [] }) {
                   </>
                 ) : (
                   <>
-                    <Send className="w-4 h-4 text-cyan-300" />
+                    <Send className="w-4 h-4 text-white" />
                     <span>Generate Secure Share Link</span>
                   </>
                 )}
@@ -226,27 +226,27 @@ export default function SecureSharing({ files = [] }) {
 
           {/* Success Banner if Share Created */}
           {createdShare && (
-            <div className="cyber-panel rounded-2xl p-5 border-emerald-500/30 space-y-3">
-              <div className="flex items-center space-x-2 text-emerald-400 text-xs font-mono font-bold">
+            <div className="cyber-panel rounded-2xl p-5 border-[#BBF7D0] space-y-3">
+              <div className="flex items-center space-x-2 text-[#166534] text-xs font-mono font-bold">
                 <Check className="w-4 h-4" />
                 <span>EPHEMERAL SHARE LINK GENERATED</span>
               </div>
 
-              <div className="p-2.5 bg-cosmic-950 rounded-xl border border-cosmic-border font-mono text-[11px] text-slate-200 break-all select-all flex items-center justify-between gap-2">
+              <div className="p-2.5 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] font-mono text-[11px] text-[#0F172A] break-all select-all flex items-center justify-between gap-2">
                 <span className="truncate">{createdShare.share_url}</span>
                 <button
                   onClick={() => copyToClipboard(createdShare.share_url)}
-                  className="px-2.5 py-1 rounded bg-violet-600 hover:bg-violet-500 text-white text-[10px] font-bold shrink-0 inline-flex items-center space-x-1"
+                  className="px-2.5 py-1 rounded bg-[#0F766E] hover:bg-[#115E59] text-white text-[10px] font-bold shrink-0 inline-flex items-center space-x-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
                 >
                   {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                   <span>{copied ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
 
-              <div className="text-[10px] text-slate-400 font-mono space-y-1">
+              <div className="text-[10px] text-[#475569] font-mono space-y-1">
                 <p>• Authorized: <strong>{createdShare.authorized_email}</strong></p>
                 <p>• Expiration: <strong>{new Date(createdShare.expires_at).toLocaleTimeString()}</strong> ({ttlMinutes}m)</p>
-                <p className="text-cyan-300">• Recipient must enter email and verify 6-digit OTP to claim.</p>
+                <p className="text-[#0F766E]">• Recipient must enter email and verify 6-digit OTP to claim.</p>
               </div>
             </div>
           )}
@@ -255,68 +255,72 @@ export default function SecureSharing({ files = [] }) {
 
         {/* Right Column: Active Shares & Transfers Audit Table */}
         <div className="lg:col-span-7 cyber-panel rounded-2xl p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-cosmic-border/60">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
             <div>
-              <h2 className="text-sm font-bold text-white tracking-tight flex items-center space-x-2">
-                <Clock className="w-4 h-4 text-cyan-400" />
+              <h2 className="text-sm font-bold text-[#0F172A] tracking-tight flex items-center space-x-2">
+                <Clock className="w-4 h-4 text-[#0F766E]" />
                 <span>Active Ephemeral Transfers</span>
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[#475569] mt-0.5">
                 Real-time lifecycle of all provisioned one-time download links
               </p>
             </div>
 
             <button
               onClick={loadShares}
-              className="p-1.5 rounded-lg bg-cosmic-800 hover:bg-cosmic-750 text-slate-300 text-xs inline-flex items-center space-x-1 border border-cosmic-border transition-colors"
+              className="p-1.5 rounded-lg bg-white hover:bg-[#F1F5F9] text-[#475569] text-xs inline-flex items-center space-x-1 border border-[#E2E8F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
             >
               <span>Refresh</span>
             </button>
           </div>
 
           {shares.length === 0 ? (
-            <div className="py-12 text-center text-xs text-slate-400 font-mono space-y-2">
-              <Share2 className="w-8 h-8 mx-auto text-slate-600" />
+            <div className="py-12 text-center text-xs text-[#475569] font-mono space-y-2">
+              <Share2 className="w-8 h-8 mx-auto text-[#64748B]" />
               <p>No active or historical transfers found.</p>
             </div>
           ) : (
-            <div className="divide-y divide-cosmic-border/50">
+            <div className="divide-y divide-[#E2E8F0]">
               {shares.map((share) => {
                 const isExpired = new Date(share.expires_at) < new Date();
-                const status = share.status || (isExpired ? 'EXPIRED' : 'ACTIVE');
+                const isTerminal = ['USED', 'REVOKED', 'EXPIRED'].includes(share.status);
+                const status = isTerminal ? share.status : isExpired ? 'EXPIRED' : (share.status || 'ACTIVE');
+                const canRevoke = !isTerminal && !isExpired;
+                const displayFilename = share.files?.filename || share.file_name || 'Document';
+                const isOtpVerified = Boolean(share.verified_at || share.otp_verified || share.status === 'VERIFIED' || share.status === 'USED');
 
                 return (
                   <div key={share.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center space-x-2">
-                        <span className="text-xs font-bold text-white truncate max-w-xs">
-                          {share.file_name || 'Document'}
+                        <span className="text-xs font-bold text-[#0F172A] truncate max-w-xs">
+                          {displayFilename}
                         </span>
                         <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold ${
-                          status === 'ACTIVE' ? 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/30' :
-                          status === 'USED' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' :
-                          status === 'REVOKED' ? 'bg-rose-500/10 text-rose-400 border border-rose-500/30' :
-                          'bg-slate-800 text-slate-400 border border-slate-700'
+                          !isTerminal && !isExpired ? 'bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]' :
+                          status === 'USED' ? 'bg-[#DCFCE7] text-[#166534] border border-[#BBF7D0]' :
+                          status === 'REVOKED' ? 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]' :
+                          'bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]'
                         }`}>
                           {status}
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 font-mono">
-                        <span className="text-slate-300">To: {share.authorized_email}</span>
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#475569] font-mono">
+                        <span className="text-[#0F172A]">To: {share.authorized_email}</span>
                         <span>•</span>
                         <span>Expires: {new Date(share.expires_at).toLocaleTimeString()}</span>
-                        {share.otp_verified && (
-                          <span className="text-emerald-400 font-bold">✓ OTP Verified</span>
+                        {isOtpVerified && (
+                          <span className="text-[#166534] font-bold">✓ OTP Verified</span>
                         )}
                       </div>
                     </div>
 
                     <div className="flex items-center space-x-2 shrink-0 self-end sm:self-center">
-                      {status === 'ACTIVE' && (
+                      {canRevoke && (
                         <button
                           onClick={() => handleRevoke(share.id)}
-                          className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-[11px] font-medium border border-rose-500/30 transition-colors"
+                          className="px-2.5 py-1.5 rounded-lg bg-[#FEE2E2] hover:bg-[#FECACA] text-[#B91C1C] text-[11px] font-medium border border-[#FECACA] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
                         >
                           Revoke
                         </button>

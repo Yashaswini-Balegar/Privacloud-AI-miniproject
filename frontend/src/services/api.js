@@ -5,7 +5,6 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
  */
 export async function apiRequest(endpoint, options = {}) {
   const token = sessionStorage.getItem('privacloud_token') || localStorage.getItem('privacloud_token');
-  const demoUserId = sessionStorage.getItem('privacloud_demo_user') || localStorage.getItem('privacloud_demo_user');
 
   const headers = {
     ...options.headers,
@@ -13,8 +12,6 @@ export async function apiRequest(endpoint, options = {}) {
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
-  } else if (demoUserId) {
-    headers['x-demo-user-id'] = demoUserId;
   }
 
   // Handle FormData vs JSON
@@ -28,9 +25,14 @@ export async function apiRequest(endpoint, options = {}) {
     headers,
   });
 
-  // Handle binary streams (e.g. file downloads)
+  // Handle binary / export streams (images, PDF, CSV)
   const contentType = response.headers.get('content-type') || '';
-  if (contentType.includes('image/') || contentType.includes('application/octet-stream')) {
+  if (
+    contentType.includes('image/') ||
+    contentType.includes('application/pdf') ||
+    contentType.includes('text/csv') ||
+    contentType.includes('application/octet-stream')
+  ) {
     if (!response.ok) {
       const err = new Error(`HTTP ${response.status}: Download failed`);
       err.status = response.status;
@@ -55,7 +57,19 @@ export async function apiRequest(endpoint, options = {}) {
 export const api = {
   // Authentication
   login: (email, password) => apiRequest('/auth/login', { method: 'POST', body: { email, password } }),
+  demoLogin: () => apiRequest('/auth/demo-login', { method: 'POST' }),
   signup: (email, password, name) => apiRequest('/auth/signup', { method: 'POST', body: { email, password, name } }),
+  forgotPassword: (email) => apiRequest('/auth/forgot-password', { method: 'POST', body: { email } }),
+  verifyResetOtp: (email, otp) => apiRequest('/auth/verify-reset-otp', { method: 'POST', body: { email, otp } }),
+  resetPassword: (payload) => apiRequest('/auth/reset-password', { method: 'POST', body: payload }),
+  changePassword: (currentPassword, newPassword, confirmPassword) => apiRequest('/auth/change-password', {
+    method: 'POST',
+    body: {
+      current_password: currentPassword,
+      new_password: newPassword,
+      confirm_password: confirmPassword
+    }
+  }),
   getMe: () => apiRequest('/auth/me'),
 
   // Files & Quota
@@ -67,18 +81,8 @@ export const api = {
 
   // Scanning & Previews
   scanFile: (id) => apiRequest(`/scan/${id}`, { method: 'POST' }),
-  getMaskedPreviewUrl: (id) => {
-    const token = sessionStorage.getItem('privacloud_token') || localStorage.getItem('privacloud_token');
-    const demoId = sessionStorage.getItem('privacloud_demo_user') || localStorage.getItem('privacloud_demo_user');
-    const authQuery = token ? `token=${encodeURIComponent(token)}` : demoId ? `demoUserId=${encodeURIComponent(demoId)}` : '';
-    return `${API_BASE_URL}/scan/${id}/masked${authQuery ? `?${authQuery}` : ''}`;
-  },
-  getOriginalPreviewUrl: (id) => {
-    const token = sessionStorage.getItem('privacloud_token') || localStorage.getItem('privacloud_token');
-    const demoId = sessionStorage.getItem('privacloud_demo_user') || localStorage.getItem('privacloud_demo_user');
-    const authQuery = token ? `token=${encodeURIComponent(token)}` : demoId ? `demoUserId=${encodeURIComponent(demoId)}` : '';
-    return `${API_BASE_URL}/scan/${id}/original${authQuery ? `?${authQuery}` : ''}`;
-  },
+  getMaskedPreview: (id) => apiRequest(`/scan/${id}/masked`),
+  getOriginalPreview: (id) => apiRequest(`/scan/${id}/original`),
 
   // Secure Sharing (Sender)
   createShare: (id, recipientEmail) => apiRequest(`/share/${id}`, {
@@ -90,6 +94,18 @@ export const api = {
 
   // Security Activity & Analytics
   getAnalyticsSummary: (params = '') => apiRequest(`/analytics/summary${params ? `?${params}` : ''}`),
+
+  // Dual-Layer Audit Trail
+  getPersonalActivity: (params = '') => apiRequest(`/audit/personal${params ? `?${params}` : ''}`),
+  getProtectedAuditTrail: (params = '') => apiRequest(`/audit/protected${params ? `?${params}` : ''}`),
+  archivePersonalEvent: (id) => apiRequest(`/audit/personal/${id}/archive`, { method: 'PATCH' }),
+  restorePersonalEvent: (id) => apiRequest(`/audit/personal/${id}/restore`, { method: 'PATCH' }),
+  bulkArchivePersonalEvents: (ids) => apiRequest('/audit/personal/bulk-archive', { method: 'POST', body: { ids } }),
+  bulkRestorePersonalEvents: (ids) => apiRequest('/audit/personal/bulk-restore', { method: 'POST', body: { ids } }),
+  deletePersonalEvent: (id) => apiRequest(`/audit/personal/${id}`, { method: 'DELETE' }),
+  bulkDeletePersonalEvents: (ids) => apiRequest('/audit/personal/bulk-delete', { method: 'POST', body: { ids } }),
+  clearPersonalHistory: (scope = 'all') => apiRequest(`/audit/personal?scope=${encodeURIComponent(scope)}`, { method: 'DELETE' }),
+  exportPersonalActivity: (params = '') => apiRequest(`/audit/personal/export${params ? `?${params}` : ''}`),
 
   // Public Transfer & Recipient Verification
   getTransferInfo: (token) => fetch(`${API_BASE_URL}/transfer/${token}`).then(async res => {
@@ -134,11 +150,11 @@ export const api = {
     return data;
   }),
 
-  downloadMaskedFile: async (token, email) => {
+  downloadMaskedFile: async (token, email, downloadToken) => {
     const res = await fetch(`${API_BASE_URL}/transfer/${token}/download`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
+      body: JSON.stringify({ email, download_token: downloadToken })
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));

@@ -9,7 +9,7 @@ import { extractTextWithBoundingBoxes } from './ocrService.js';
  */
 export async function scanDocument(imageBuffer) {
   // Step 1: Run OCR to extract text and bounding boxes
-  const { fullText, blocks } = await extractTextWithBoundingBoxes(imageBuffer);
+  const { fullText, blocks, confidence } = await extractTextWithBoundingBoxes(imageBuffer);
 
   // Normalize full text whitespace for robust regex matching
   const normalizedText = fullText.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ');
@@ -126,6 +126,7 @@ export async function scanDocument(imageBuffer) {
     riskScore,
     riskLevel,
     riskReason,
+    ocrConfidence: Math.max(0, Math.min(100, confidence)),
     counts,
     detectedSensitiveBoxes,
     hasSensitiveData,

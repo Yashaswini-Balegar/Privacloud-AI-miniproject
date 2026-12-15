@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import RiskBadge from '../components/RiskBadge';
+import AuthenticatedImage from '../components/AuthenticatedImage';
 
 export default function UploadScan({ onUploadComplete, quota, files = [] }) {
   const [dragActive, setDragActive] = useState(false);
@@ -129,18 +130,13 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
       // Execute OCR and automatic redaction
       const scanRes = await api.scanFile(uploadedFile.id);
 
-      setProgress(85);
-      setScanStep('redacting');
-
-      setTimeout(() => {
-        setProgress(100);
-        setScanStep('completed');
-        setScanResult({
-          file: scanRes.file,
-          scan: scanRes.scan
-        });
-        if (onUploadComplete) onUploadComplete();
-      }, 400);
+      setProgress(100);
+      setScanStep('completed');
+      setScanResult({
+        file: scanRes.file,
+        scan: scanRes.scan
+      });
+      if (onUploadComplete) onUploadComplete();
 
     } catch (err) {
       console.error(err);
@@ -160,60 +156,60 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
   };
 
   const d = scanResult?.file?.detected_info || {};
-  const aadhaarCount = d.aadhaar_count || d.count_aadhaar || 0;
-  const panCount = d.pan_count || d.count_pan || 0;
-  const phoneCount = d.phone_count || d.count_phone || 0;
-  const emailCount = d.email_count || d.count_email || 0;
+  const aadhaarCount = d.aadhaar ?? d.aadhaar_count ?? d.count_aadhaar ?? 0;
+  const panCount = d.pan ?? d.pan_count ?? d.count_pan ?? 0;
+  const phoneCount = d.phone ?? d.phone_count ?? d.count_phone ?? 0;
+  const emailCount = d.email ?? d.email_count ?? d.count_email ?? 0;
   const totalPii = aadhaarCount + panCount + phoneCount + emailCount;
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-6">
       
       {/* Workspace Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-cosmic-border/60">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#E2E8F0]">
         <div>
           <div className="flex items-center space-x-2">
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-violet-500/20 text-cyan-300 border border-violet-500/30">
+            <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
               PIPELINE INGESTION
             </span>
-            <span className="text-slate-400 text-xs">• Air-Gapped Scanning</span>
+            <span className="text-[#475569] text-xs">• Air-Gapped Scanning</span>
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2.5 mt-1">
-            <UploadCloud className="w-6 h-6 text-violet-400" />
+          <h1 className="text-2xl font-semibold text-[#0F766E] tracking-tight flex items-center space-x-2.5 mt-1">
+            <UploadCloud className="w-6 h-6 text-[#0F766E]" />
             <span>Document Upload & Privacy Engine</span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1 max-w-2xl">
+          <p className="text-xs text-[#475569] mt-1 max-w-2xl">
             Ingest identity documents (Aadhaar, PAN, utility records) into your encrypted vault. Our automated Tesseract.js OCR and Sharp engine extracts coordinates, applies strict risk classification, and permanently bakes opaque masks over detected PII.
           </p>
         </div>
 
         {/* Compact Quota & Format Ribbon */}
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-          <div className="px-3 py-1.5 rounded-xl bg-cosmic-900 border border-cosmic-border flex items-center space-x-1.5 text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-cyan-400" />
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center space-x-1.5 text-[#0F172A]">
+            <span className="w-2 h-2 rounded-full bg-[#0369A1]" />
             <span>JPG / PNG only</span>
           </div>
-          <div className="px-3 py-1.5 rounded-xl bg-cosmic-900 border border-cosmic-border flex items-center space-x-1.5 text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-violet-400" />
+          <div className="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center space-x-1.5 text-[#0F172A]">
+            <span className="w-2 h-2 rounded-full bg-[#0F766E]" />
             <span>Max: 25.0 MB</span>
           </div>
-          <div className="px-3 py-1.5 rounded-xl bg-cosmic-900 border border-violet-500/30 flex items-center space-x-2 text-cyan-300">
-            <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="font-bold">{usedFormatted} / {totalFormatted} Used</span>
-            <span className="text-[10px] text-slate-400">({remainingFormatted} Free)</span>
+          <div className="px-3 py-1.5 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] flex items-center space-x-2 text-[#0F766E]">
+            <HardDrive className="w-3.5 h-3.5 text-[#0F766E]" />
+            <span className="font-semibold">{usedFormatted} / {totalFormatted} Used</span>
+            <span className="text-[10px] text-[#475569]">({remainingFormatted} Free)</span>
           </div>
         </div>
       </div>
 
       {/* Error Alert Notice */}
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs rounded-2xl flex items-start space-x-3 shadow-lg">
-          <AlertTriangle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
+        <div className="p-4 bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-xs rounded-2xl flex items-start space-x-3 shadow-sm">
+          <AlertTriangle className="w-5 h-5 shrink-0 text-[#B91C1C] mt-0.5" />
           <div className="flex-1">
-            <p className="font-semibold text-rose-200">Security Ingestion Notice</p>
-            <p className="mt-0.5 text-slate-300 leading-relaxed">{error}</p>
+            <p className="font-semibold text-[#B91C1C]">Security Ingestion Notice</p>
+            <p className="mt-0.5 text-[#7F1D1D] leading-relaxed">{error}</p>
           </div>
-          <button onClick={() => setError(null)} className="text-slate-400 hover:text-white">
+          <button onClick={() => setError(null)} className="text-[#B91C1C] hover:text-[#7F1D1D]">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -232,15 +228,12 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
               onDragLeave={handleDrag}
               onDragOver={handleDrag}
               onDrop={handleDrop}
-              className={`cyber-panel rounded-2xl p-8 text-center transition-all duration-300 cursor-pointer relative group overflow-hidden border-2 border-dashed ${
+              className={`cyber-panel rounded-2xl p-8 text-center transition-colors cursor-pointer relative group overflow-hidden border-2 border-dashed ${
                 dragActive 
-                  ? 'border-cyan-400 bg-violet-950/30 scale-[1.01] shadow-cyan-glow' 
-                  : 'border-cosmic-border hover:border-violet-500/50 hover:bg-cosmic-850/60'
+                  ? 'border-[#0369A1] bg-[#F0FDFA]'
+                  : 'border-[#CBD5E1] hover:border-[#0F766E] hover:bg-[#F8FAFC]'
               }`}
             >
-              {/* Animated Radar Scanning Line */}
-              <div className="absolute inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent animate-cyber-radar pointer-events-none" />
-
               <input
                 type="file"
                 id="file-upload-input"
@@ -251,29 +244,29 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
               />
 
               <label htmlFor="file-upload-input" className="cursor-pointer block space-y-4">
-                <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-violet-600/30 to-cyan-500/30 border border-violet-500/40 flex items-center justify-center group-hover:scale-105 transition-transform duration-200 shadow-violet-glow">
-                  <UploadCloud className="w-8 h-8 text-cyan-300 group-hover:text-white transition-colors" />
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-[#F0FDFA] border border-[#CCFBF1] flex items-center justify-center">
+                  <UploadCloud className="w-8 h-8 text-[#0F766E]" />
                 </div>
 
                 <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">
+                  <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">
                     Drag & Drop Document Image
                   </h3>
-                  <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                  <p className="text-xs text-[#475569] mt-1 max-w-sm mx-auto">
                     Select a high-resolution identity photo or document scan. Images are streamed to secure memory and parsed locally.
                   </p>
                 </div>
 
                 <div className="pt-2">
-                  <span className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold text-xs shadow-violet-glow transition-all active:scale-[0.98]">
-                    <FileImage className="w-4 h-4 text-cyan-300" />
+                  <span className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-medium text-xs transition-colors">
+                    <FileImage className="w-4 h-4 text-white" />
                     <span>Browse Local Files</span>
                   </span>
                 </div>
 
-                <div className="pt-4 border-t border-cosmic-border/60 flex items-center justify-center space-x-4 text-[10px] text-slate-400 font-mono">
+                <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-center space-x-4 text-[10px] text-[#475569]">
                   <span className="flex items-center space-x-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                    <CheckCircle2 className="w-3 h-3 text-[#166534]" />
                     <span>JPG, JPEG, PNG</span>
                   </span>
                   <span>•</span>
@@ -286,15 +279,15 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
           ) : (
             /* Selected File Preview & Ingestion Card */
             <div className="cyber-panel-elevated rounded-2xl p-6 space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-cosmic-border/60">
-                <span className="text-xs font-mono font-bold text-cyan-300 flex items-center space-x-1.5">
-                  <FileCheck2 className="w-4 h-4 text-violet-400" />
+              <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
+                <span className="text-xs font-semibold text-[#0F766E] flex items-center space-x-1.5">
+                  <FileCheck2 className="w-4 h-4 text-[#0F766E]" />
                   <span>DOCUMENT STAGED FOR INGESTION</span>
                 </span>
                 {!uploading && (
                   <button
                     onClick={resetSelection}
-                    className="p-1 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors"
+                    className="p-1 text-[#475569] hover:text-[#B91C1C] rounded-lg hover:bg-[#FEE2E2] transition-colors"
                     title="Deselect file"
                   >
                     <X className="w-4 h-4" />
@@ -304,25 +297,25 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
 
               {/* Thumbnail and Meta */}
               <div className="flex items-start space-x-4">
-                <div className="w-24 h-24 rounded-xl bg-cosmic-950 border border-cosmic-border overflow-hidden shrink-0 flex items-center justify-center p-1 relative">
+                <div className="w-24 h-24 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] overflow-hidden shrink-0 flex items-center justify-center p-1 relative">
                   {previewUrl ? (
                     <img src={previewUrl} alt="Preview" className="w-full h-full object-cover rounded-lg" />
                   ) : (
-                    <FileImage className="w-8 h-8 text-slate-600" />
+                    <FileImage className="w-8 h-8 text-[#475569]" />
                   )}
-                  <span className="absolute bottom-1 right-1 px-1 py-0.5 rounded text-[8px] font-mono bg-cosmic-950/90 text-cyan-300 border border-cosmic-border">
+                  <span className="absolute bottom-1 right-1 px-1 py-0.5 rounded text-[8px] font-medium bg-white text-[#0F766E] border border-[#E2E8F0]">
                     {selectedFile.type.split('/')[1]?.toUpperCase()}
                   </span>
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-sm font-bold text-white truncate" title={selectedFile.name}>
+                  <p className="text-sm font-semibold text-[#0F172A] truncate" title={selectedFile.name}>
                     {selectedFile.name}
                   </p>
-                  <p className="text-xs text-slate-400 font-mono">
+                  <p className="text-xs text-[#475569]">
                     {(selectedFile.size / 1024).toFixed(1)} KB • {selectedFile.type || 'image/jpeg'}
                   </p>
-                  <div className="pt-2 flex items-center space-x-2 text-[10px] text-emerald-400 font-mono">
+                  <div className="pt-2 flex items-center space-x-2 text-[10px] text-[#166534] font-medium">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Memory buffered • Isolated sandbox</span>
                   </div>
@@ -332,9 +325,9 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
               {/* Progress Bar during Scanning */}
               {uploading && (
                 <div className="space-y-2 pt-2">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-slate-300 flex items-center space-x-1.5">
-                      <Loader2 className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#0F172A] flex items-center space-x-1.5">
+                      <Loader2 className="w-3.5 h-3.5 text-[#0F766E] animate-spin" />
                       <span>
                         {scanStep === 'uploading' && 'Streaming file to private storage...'}
                         {scanStep === 'ocr' && 'Extracting text coordinates (Tesseract.js)...'}
@@ -342,12 +335,12 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
                         {scanStep === 'completed' && 'DLP Scan complete!'}
                       </span>
                     </span>
-                    <span className="text-cyan-300 font-bold">{progress}%</span>
+                    <span className="text-[#0F766E] font-semibold">{progress}%</span>
                   </div>
 
-                  <div className="w-full h-2 bg-cosmic-950 rounded-full overflow-hidden border border-cosmic-border/60">
+                  <div className="w-full h-2 bg-[#E2E8F0] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-violet-600 via-indigo-500 to-cyan-400 transition-all duration-300 rounded-full"
+                      className="h-full bg-[#0F766E] transition-all duration-300 rounded-full"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
@@ -359,15 +352,15 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
                 <div className="pt-2 flex items-center space-x-3">
                   <button
                     onClick={handleUploadAndScan}
-                    className="flex-1 inline-flex items-center justify-center space-x-2 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-xs shadow-violet-glow transition-all active:scale-[0.98]"
+                    className="flex-1 inline-flex items-center justify-center space-x-2 py-3 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-medium text-xs transition-colors"
                   >
-                    <ScanEye className="w-4 h-4 text-cyan-300" />
+                    <ScanEye className="w-4 h-4 text-white" />
                     <span>Execute Privacy Scan & Redaction</span>
                   </button>
 
                   <button
                     onClick={resetSelection}
-                    className="px-4 py-3 rounded-xl bg-cosmic-800 hover:bg-cosmic-750 text-slate-300 font-semibold text-xs border border-cosmic-border transition-colors"
+                    className="px-4 py-3 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0F172A] font-medium text-xs border border-[#E2E8F0] transition-colors"
                   >
                     Cancel
                   </button>
@@ -377,7 +370,7 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
               {scanResult && (
                 <button
                   onClick={resetSelection}
-                  className="w-full py-2.5 rounded-xl bg-cosmic-800 hover:bg-cosmic-750 text-slate-300 font-medium text-xs border border-cosmic-border transition-colors"
+                  className="w-full py-2.5 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0F172A] font-medium text-xs border border-[#E2E8F0] transition-colors"
                 >
                   Upload Another Document
                 </button>
@@ -386,9 +379,9 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
           )}
 
           {/* Compliance & Privacy Guarantees */}
-          <div className="p-4 rounded-xl bg-cosmic-900/60 border border-cosmic-border text-xs text-slate-400 space-y-2">
-            <div className="flex items-center space-x-1.5 text-slate-300 font-semibold text-[11px]">
-              <Lock className="w-3.5 h-3.5 text-violet-400" />
+          <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] text-xs text-[#475569] space-y-2 shadow-sm">
+            <div className="flex items-center space-x-1.5 text-[#0F172A] font-semibold text-[11px]">
+              <Lock className="w-3.5 h-3.5 text-[#0F766E]" />
               <span>Zero-Plaintext Guarantee</span>
             </div>
             <p className="text-[11px] leading-relaxed">
@@ -397,41 +390,41 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
           </div>
 
           {/* Stored Vault Status & Inventory Card */}
-          <div className="p-4 rounded-xl bg-cosmic-900/70 border border-cosmic-border text-xs space-y-3.5">
+          <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] text-xs space-y-3.5 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className="text-slate-200 font-semibold text-[11px] flex items-center space-x-1.5">
-                <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="text-[#0F172A] font-semibold text-[11px] flex items-center space-x-1.5">
+                <HardDrive className="w-3.5 h-3.5 text-[#0F766E]" />
                 <span>Vault Storage Meter</span>
               </span>
-              <span className="font-mono text-cyan-300 font-bold text-[11px]">
+              <span className="text-[#0F766E] font-semibold text-[11px]">
                 {usedFormatted} / {totalFormatted} ({percentUsed}%)
               </span>
             </div>
 
             {/* Storage Progress Bar */}
-            <div className="w-full bg-cosmic-950 h-2.5 rounded-full overflow-hidden border border-cosmic-border/60">
+            <div className="w-full bg-[#E2E8F0] h-2.5 rounded-full overflow-hidden">
               <div 
-                className="h-full bg-gradient-to-r from-cyan-400 via-violet-500 to-indigo-500 rounded-full transition-all duration-500"
+                className="h-full bg-[#0F766E] rounded-full transition-all duration-500"
                 style={{ width: `${Math.max(2, parseFloat(percentUsed))}%` }}
               />
             </div>
 
-            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
-              <span className="text-emerald-400 font-semibold">✓ {files.length} Documents in Vault</span>
-              <Link to="/files" className="text-violet-400 hover:text-cyan-300 font-bold transition-colors inline-flex items-center space-x-1">
+            <div className="flex items-center justify-between text-[11px] text-[#475569]">
+              <span className="text-[#166534] font-medium">✓ {files.length} Documents in Vault</span>
+              <Link to="/files" className="text-[#0369A1] hover:text-[#075985] font-medium transition-colors inline-flex items-center space-x-1">
                 <span>View Drive</span>
                 <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
 
             {files.length > 0 && (
-              <div className="pt-2 border-t border-cosmic-border/60 space-y-1.5">
-                <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Recent Stored Files:</span>
+              <div className="pt-2 border-t border-[#E2E8F0] space-y-1.5">
+                <span className="text-[10px] text-[#475569] uppercase tracking-wider block font-medium">Recent Stored Files:</span>
                 {files.slice(0, 3).map((f) => (
-                  <div key={f.id} className="flex items-center justify-between p-2 rounded-lg bg-cosmic-950/60 border border-cosmic-border text-[11px]">
-                    <span className="text-slate-200 truncate max-w-[170px]" title={f.filename}>{f.filename}</span>
+                  <div key={f.id} className="flex items-center justify-between p-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[11px]">
+                    <span className="text-[#0F172A] truncate max-w-[170px]" title={f.filename}>{f.filename}</span>
                     <div className="flex items-center space-x-2 shrink-0">
-                      <span className="text-slate-400 font-mono text-[10px]">{(f.size_bytes / 1024).toFixed(0)} KB</span>
+                      <span className="text-[#475569] text-[10px]">{(f.size_bytes / 1024).toFixed(0)} KB</span>
                       <RiskBadge level={f.risk_level} size="sm" />
                     </div>
                   </div>
@@ -447,15 +440,15 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
           
           {scanResult ? (
             /* Structured Scan Results Card (Reference 4) */
-            <div className="cyber-panel-elevated rounded-2xl p-6 space-y-6 shadow-2xl border-violet-500/30">
+            <div className="cyber-panel-elevated rounded-2xl p-6 space-y-6">
               
               {/* Header with Risk Badge */}
-              <div className="flex items-center justify-between pb-4 border-b border-cosmic-border/60">
+              <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
                 <div>
-                  <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
+                  <span className="text-[10px] font-medium text-[#475569] uppercase tracking-wider">
                     DLP Security Assessment
                   </span>
-                  <h3 className="text-base font-bold text-white mt-0.5">
+                  <h3 className="text-base font-semibold text-[#0F172A] mt-0.5">
                     {scanResult.file.filename}
                   </h3>
                 </div>
@@ -463,14 +456,14 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
               </div>
 
               {/* Storage Confirmation Banner */}
-              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-between text-xs text-emerald-300">
+              <div className="p-3 bg-[#DCFCE7] border border-[#BBF7D0] rounded-xl flex items-center justify-between text-xs text-[#166534]">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[#166534] shrink-0" />
                   <span className="truncate"><strong>Stored in Vault:</strong> "{scanResult.file.filename}" is safely saved.</span>
                 </div>
                 <Link
                   to="/files"
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-mono text-[10px] font-bold transition-colors inline-flex items-center space-x-1 shrink-0 ml-2"
+                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#F0FDFA] text-[#0F766E] border border-[#BBF7D0] text-[10px] font-medium transition-colors inline-flex items-center space-x-1 shrink-0 ml-2"
                 >
                   <span>My Files ({files.length}) &rarr;</span>
                 </Link>
@@ -478,42 +471,42 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
 
               {/* Detected Entity Counters */}
               <div>
-                <p className="text-xs font-mono font-semibold text-slate-400 mb-2.5 flex items-center justify-between">
+                <p className="text-xs font-medium text-[#475569] mb-2.5 flex items-center justify-between">
                   <span>DETECTED SENSITIVE ENTITIES</span>
-                  <span className="text-cyan-300 font-bold">{totalPii} Found</span>
+                  <span className="text-[#0F766E] font-semibold">{totalPii} Found</span>
                 </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="p-3 bg-cosmic-950/80 rounded-xl border border-cosmic-border text-center">
-                    <p className="text-[10px] font-mono text-slate-400">Aadhaar</p>
-                    <p className={`text-base font-bold font-mono mt-1 ${aadhaarCount > 0 ? 'text-rose-400' : 'text-slate-500'}`}>
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] text-center">
+                    <p className="text-[10px] text-[#475569]">Aadhaar</p>
+                    <p className={`text-base font-semibold mt-1 ${aadhaarCount > 0 ? 'text-[#B91C1C]' : 'text-[#475569]'}`}>
                       {aadhaarCount}
                     </p>
-                    <span className="text-[9px] text-slate-400">40 pts • High</span>
+                    <span className="text-[9px] text-[#475569]">40 pts • High</span>
                   </div>
 
-                  <div className="p-3 bg-cosmic-950/80 rounded-xl border border-cosmic-border text-center">
-                    <p className="text-[10px] font-mono text-slate-400">PAN Card</p>
-                    <p className={`text-base font-bold font-mono mt-1 ${panCount > 0 ? 'text-rose-400' : 'text-slate-500'}`}>
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] text-center">
+                    <p className="text-[10px] text-[#475569]">PAN Card</p>
+                    <p className={`text-base font-semibold mt-1 ${panCount > 0 ? 'text-[#B91C1C]' : 'text-[#475569]'}`}>
                       {panCount}
                     </p>
-                    <span className="text-[9px] text-slate-400">30 pts • High</span>
+                    <span className="text-[9px] text-[#475569]">30 pts • High</span>
                   </div>
 
-                  <div className="p-3 bg-cosmic-950/80 rounded-xl border border-cosmic-border text-center">
-                    <p className="text-[10px] font-mono text-slate-400">Phone</p>
-                    <p className={`text-base font-bold font-mono mt-1 ${phoneCount > 0 ? 'text-amber-400' : 'text-slate-500'}`}>
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] text-center">
+                    <p className="text-[10px] text-[#475569]">Phone</p>
+                    <p className={`text-base font-semibold mt-1 ${phoneCount > 0 ? 'text-[#92400E]' : 'text-[#475569]'}`}>
                       {phoneCount}
                     </p>
-                    <span className="text-[9px] text-slate-400">10 pts • Med</span>
+                    <span className="text-[9px] text-[#475569]">10 pts • Med</span>
                   </div>
 
-                  <div className="p-3 bg-cosmic-950/80 rounded-xl border border-cosmic-border text-center">
-                    <p className="text-[10px] font-mono text-slate-400">Email</p>
-                    <p className={`text-base font-bold font-mono mt-1 ${emailCount > 0 ? 'text-emerald-400' : 'text-slate-500'}`}>
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] text-center">
+                    <p className="text-[10px] text-[#475569]">Email</p>
+                    <p className={`text-base font-semibold mt-1 ${emailCount > 0 ? 'text-[#166534]' : 'text-[#475569]'}`}>
                       {emailCount}
                     </p>
-                    <span className="text-[9px] text-slate-400">10 pts • Low</span>
+                    <span className="text-[9px] text-[#475569]">10 pts • Low</span>
                   </div>
                 </div>
               </div>
@@ -521,11 +514,11 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
               {/* Side-by-Side Dual Previews (Original vs Masked) */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
-                    <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                  <span className="text-[#0F172A] font-medium flex items-center space-x-1.5">
+                    <Layers className="w-3.5 h-3.5 text-[#0F766E]" />
                     <span>Redaction Visual Inspection</span>
                   </span>
-                  <span className="text-[10px] text-emerald-400 font-mono flex items-center space-x-1">
+                  <span className="text-[10px] text-[#166534] font-medium flex items-center space-x-1">
                     <ShieldCheck className="w-3 h-3" />
                     <span>Permanent Pixel Burn</span>
                   </span>
@@ -533,43 +526,38 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
 
                 <div className="grid grid-cols-2 gap-3">
                   {/* Original (Authenticated Owner Only) */}
-                  <div className="p-2.5 bg-cosmic-950/80 rounded-xl border border-cosmic-border space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                  <div className="p-2.5 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] text-[#475569]">
                       <span>Vault Original</span>
-                      <span className="text-amber-400 font-semibold">Owner Only</span>
+                      <span className="text-[#92400E] font-medium">Owner Only</span>
                     </div>
-                    <div className="h-32 bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center border border-slate-800">
-                      <img 
-                        src={previewUrl || api.getOriginalPreviewUrl(scanResult.file.id)} 
+                    <div className="h-32 bg-white rounded-lg overflow-hidden flex items-center justify-center border border-[#E2E8F0]">
+                      <AuthenticatedImage
+                        fileId={scanResult.file.id}
+                        variant="original"
+                        localSrc={previewUrl}
                         alt="Vault Original Document" 
                         className="w-full h-full object-contain"
-                        onError={(e) => {
-                          if (previewUrl && e.currentTarget.src !== previewUrl) {
-                            e.currentTarget.src = previewUrl;
-                          }
-                        }}
                       />
                     </div>
                   </div>
 
                   {/* Redacted or Clean (Public Safe Copy) */}
-                  <div className="p-2.5 bg-cosmic-950/80 rounded-xl border border-violet-500/30 space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                  <div className="p-2.5 bg-[#F0FDFA] rounded-xl border border-[#CCFBF1] space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] text-[#475569]">
                       <span>{scanResult.file.storage_path_masked ? 'Protected Masked Copy' : 'Verified Clean Copy'}</span>
-                      <span className="text-emerald-400 font-semibold">
+                      <span className="text-[#166534] font-medium">
                         {scanResult.file.storage_path_masked ? 'Share Safe (Redacted)' : 'Share Safe (Clean)'}
                       </span>
                     </div>
-                    <div className="h-32 bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center border border-slate-800">
-                      <img 
-                        src={scanResult.file.storage_path_masked ? api.getMaskedPreviewUrl(scanResult.file.id) : (previewUrl || api.getMaskedPreviewUrl(scanResult.file.id))} 
+                    <div className="h-32 bg-white rounded-lg overflow-hidden flex items-center justify-center border border-[#E2E8F0]">
+                      <AuthenticatedImage
+                        fileId={scanResult.file.id}
+                        variant={scanResult.file.storage_path_masked ? 'masked' : 'original'}
+                        localSrc={scanResult.file.storage_path_masked ? null : previewUrl}
+                        fallbackSrc={previewUrl}
                         alt={scanResult.file.storage_path_masked ? "Protected Masked Copy" : "Verified Clean Copy"}
                         className="w-full h-full object-contain"
-                        onError={(e) => {
-                          if (previewUrl && e.currentTarget.src !== previewUrl) {
-                            e.currentTarget.src = previewUrl;
-                          }
-                        }}
                       />
                     </div>
                   </div>
@@ -580,7 +568,7 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
               <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
                 <Link
                   to={`/shares?file=${scanResult.file.id}`}
-                  className="w-full sm:flex-1 inline-flex items-center justify-center space-x-2 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs shadow-cyan-glow transition-all duration-200"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center space-x-2 py-3 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-medium text-xs transition-colors"
                 >
                   <Share2 className="w-4 h-4" />
                   <span>Create 1-to-1 Secure Share</span>
@@ -588,9 +576,9 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
 
                 <Link
                   to={`/privacy-analysis?file=${scanResult.file.id}`}
-                  className="w-full sm:w-auto px-4 py-3 rounded-xl bg-cosmic-800 hover:bg-cosmic-750 text-slate-200 font-semibold text-xs border border-cosmic-border inline-flex items-center justify-center space-x-1.5 transition-colors"
+                  className="w-full sm:w-auto px-4 py-3 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0F172A] font-medium text-xs border border-[#E2E8F0] inline-flex items-center justify-center space-x-1.5 transition-colors"
                 >
-                  <Eye className="w-3.5 h-3.5 text-violet-400" />
+                  <Eye className="w-3.5 h-3.5 text-[#0369A1]" />
                   <span>Full DLP Review</span>
                 </Link>
               </div>
@@ -599,45 +587,45 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
           ) : (
             /* Idle State: Privacy Engine Architecture Specifications */
             <div className="cyber-panel rounded-2xl p-6 space-y-5">
-              <div className="flex items-center space-x-2 pb-3 border-b border-cosmic-border/60">
-                <ShieldAlert className="w-4 h-4 text-violet-400" />
-                <h3 className="text-sm font-bold text-white tracking-tight">
+              <div className="flex items-center space-x-2 pb-3 border-b border-[#E2E8F0]">
+                <ShieldAlert className="w-4 h-4 text-[#0F766E]" />
+                <h3 className="text-sm font-semibold text-[#0F766E] tracking-tight">
                   Automated Security Engine Protocol
                 </h3>
               </div>
 
               {/* Detection Specs */}
               <div className="space-y-3">
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  AI CLOUD DRIVE applies automated OCR pattern discovery and deterministic regular expression scanning to neutralize document credential leakage:
+                <p className="text-xs text-[#475569] leading-relaxed">
+                  PrivaCloud AI applies automated OCR pattern discovery and deterministic regular expression scanning to reduce document credential exposure:
                 </p>
 
                 <div className="space-y-2">
-                  <div className="p-3 bg-cosmic-950/60 rounded-xl border border-cosmic-border flex items-start space-x-3">
-                    <span className="w-2 h-2 rounded-full bg-rose-400 mt-1.5 shrink-0" />
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] flex items-start space-x-3">
+                    <span className="w-2 h-2 rounded-full bg-[#B91C1C] mt-1.5 shrink-0" />
                     <div className="text-xs">
-                      <p className="font-semibold text-slate-200">Aadhaar & PAN Identification</p>
-                      <p className="text-slate-400 text-[11px] mt-0.5">
+                      <p className="font-semibold text-[#0F172A]">Aadhaar & PAN Identification</p>
+                      <p className="text-[#475569] text-[11px] mt-0.5">
                         Detects 12-digit triple sequence (`w1 w2 w3`) and 10-character alphanumeric PAN (`[A-Z]{5}\d{4}[A-Z]`). Immediately sets <strong>HIGH RISK</strong> with a strict <strong>5-minute TTL</strong>.
                       </p>
                     </div>
                   </div>
 
-                  <div className="p-3 bg-cosmic-950/60 rounded-xl border border-cosmic-border flex items-start space-x-3">
-                    <span className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 shrink-0" />
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] flex items-start space-x-3">
+                    <span className="w-2 h-2 rounded-full bg-[#92400E] mt-1.5 shrink-0" />
                     <div className="text-xs">
-                      <p className="font-semibold text-slate-200">Phone & Contact Info</p>
-                      <p className="text-slate-400 text-[11px] mt-0.5">
+                      <p className="font-semibold text-[#0F172A]">Phone & Contact Info</p>
+                      <p className="text-[#475569] text-[11px] mt-0.5">
                         Matches 10-digit Indian mobile patterns. Assigns <strong>MEDIUM RISK</strong> with a <strong>10-minute TTL</strong>.
                       </p>
                     </div>
                   </div>
 
-                  <div className="p-3 bg-cosmic-950/60 rounded-xl border border-cosmic-border flex items-start space-x-3">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] flex items-start space-x-3">
+                    <span className="w-2 h-2 rounded-full bg-[#166534] mt-1.5 shrink-0" />
                     <div className="text-xs">
-                      <p className="font-semibold text-slate-200">Email Address Neutralization</p>
-                      <p className="text-slate-400 text-[11px] mt-0.5">
+                      <p className="font-semibold text-[#0F172A]">Email Address Neutralization</p>
+                      <p className="text-[#475569] text-[11px] mt-0.5">
                         Matches RFC-compliant email strings. Assigns <strong>LOW RISK</strong> with a <strong>15-minute TTL</strong>.
                       </p>
                     </div>
@@ -646,37 +634,35 @@ export default function UploadScan({ onUploadComplete, quota, files = [] }) {
               </div>
 
               {/* Zero-Trust Processing Pipeline & Enclave Highlights */}
-              <div className="p-4 bg-cosmic-950/70 rounded-xl border border-cosmic-border space-y-3">
+              <div className="p-4 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono text-slate-300 font-semibold flex items-center space-x-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                  <span className="text-[#0F172A] font-medium flex items-center space-x-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#0F766E]" />
                     <span>Zero-Trust Processing Pipeline</span>
                   </span>
-                  <span className="text-[10px] text-emerald-400 font-mono">End-to-End Enclave</span>
+                  <span className="text-[10px] text-[#166534] font-medium">End-to-End Enclave</span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2.5 rounded-lg bg-cosmic-900 border border-cosmic-border/60">
-                    <p className="text-[10px] font-mono text-cyan-300 font-bold">01. INGEST</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">RAM Buffering</p>
+                  <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                    <p className="text-[10px] text-[#0369A1] font-semibold">01. INGEST</p>
+                    <p className="text-[10px] text-[#475569] mt-0.5">RAM Buffering</p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-cosmic-900 border border-cosmic-border/60">
-                    <p className="text-[10px] font-mono text-violet-300 font-bold">02. OCR SCAN</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">Regex DLP</p>
+                  <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                    <p className="text-[10px] text-[#0F766E] font-semibold">02. OCR SCAN</p>
+                    <p className="text-[10px] text-[#475569] mt-0.5">Regex DLP</p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-cosmic-900 border border-cosmic-border/60">
-                    <p className="text-[10px] font-mono text-emerald-300 font-bold">03. SHARE</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">OTP + 1-Time Use</p>
+                  <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                    <p className="text-[10px] text-[#166534] font-semibold">03. SHARE</p>
+                    <p className="text-[10px] text-[#475569] mt-0.5">OTP + 1-Time Use</p>
                   </div>
                 </div>
 
-                <div className="pt-1 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                  <span>Atomic Link Invalidation: <strong className="text-white">HTTP 410</strong></span>
-                  <span className="text-cyan-400">Strict Cryptographic TTL</span>
+                <div className="pt-1 flex items-center justify-between text-[11px] text-[#475569]">
+                  <span>Atomic Link Invalidation: <strong className="text-[#0F172A]">HTTP 410</strong></span>
+                  <span className="text-[#0369A1] font-medium">Strict Cryptographic TTL</span>
                 </div>
               </div>
-
-
 
             </div>
           )}

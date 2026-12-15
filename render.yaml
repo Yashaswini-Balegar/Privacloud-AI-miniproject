@@ -13,6 +13,10 @@ services:
         value: production
       - key: USER_QUOTA_GB
         value: 10
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_LOGIN_ENABLED
+        value: "false"
       - key: FRONTEND_URL
         sync: false
       - key: SUPABASE_URL

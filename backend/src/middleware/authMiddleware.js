@@ -1,30 +1,18 @@
-import { isConfigured, supabase } from '../config/supabase.js';
+import { isConfigured, supabase, localStore } from '../config/supabase.js';
 import { verifyAuthToken } from '../utils/authUtils.js';
 
 /**
  * Authentication Middleware
  * Validates cryptographically signed local enclave tokens or Supabase JWTs.
- * Supports Bearer header, x-demo-user-id, and ?token= query parameter (for media/image tags).
+ * Accepts session tokens only through the Authorization header so URLs and logs cannot expose them.
  */
 export async function requireAuth(req, res, next) {
   try {
-    // 1. Check for explicit demo / dev user header or query param
-    const demoUserId = req.headers['x-demo-user-id'] || req.query.demoUserId;
-    if (demoUserId) {
-      req.user = {
-        id: demoUserId,
-        email: req.headers['x-demo-user-email'] || req.query.demoUserEmail || 'demo@privacloud.ai'
-      };
-      return next();
-    }
-
-    // 2. Extract token from Authorization header OR ?token= query parameter
+    // Session tokens must not be accepted from URLs, which can be stored in logs and history.
     let token = null;
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       token = authHeader.split(' ')[1];
-    } else if (req.query && req.query.token) {
-      token = req.query.token;
     }
 
     if (!token) {
@@ -34,22 +22,42 @@ export async function requireAuth(req, res, next) {
       });
     }
 
-    // 3. Validate Local Enclave Auth Token (PBKDF2/HMAC-SHA256)
+    // 2. Validate Local Enclave Auth Token (PBKDF2/HMAC-SHA256)
     const localPayload = verifyAuthToken(token);
     if (localPayload) {
+      if (!isConfigured) {
+        const user = await localStore.getUserById(localPayload.id);
+        if (!user || (localPayload.ver ?? 0) !== (user.token_version ?? 0)) {
+          return res.status(401).json({
+            success: false,
+            error: 'Session invalidated or expired. Please sign in again.'
+          });
+        }
+        req.user = {
+          id: user.id,
+          email: user.email,
+          name: user.name || user.email.split('@')[0]
+        };
+        return next();
+      }
+
       req.user = {
         id: localPayload.id,
         email: localPayload.email,
-        name: localPayload.name
+        name: localPayload.name || localPayload.email?.split('@')[0]
       };
       return next();
     }
 
-    // 4. Validate Supabase Session Token if Supabase is active
+    // 3. Validate Supabase Session Token if Supabase is active
     if (isConfigured && supabase) {
       const { data: { user }, error } = await supabase.auth.getUser(token);
       if (!error && user) {
-        req.user = user;
+        req.user = {
+          id: user.id,
+          email: user.email,
+          name: user.user_metadata?.name || user.email?.split('@')[0]
+        };
         return next();
       }
     }

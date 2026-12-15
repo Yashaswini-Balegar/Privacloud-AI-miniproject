@@ -53,7 +53,20 @@ export function AuthProvider({ children }) {
 
     const { user: authedUser, token } = res;
     sessionStorage.setItem('privacloud_token', token);
-    sessionStorage.setItem('privacloud_demo_user', authedUser.id);
+    sessionStorage.setItem('privacloud_user_email', authedUser.email);
+    sessionStorage.setItem('privacloud_session_active', 'true');
+    setUser(authedUser);
+    return res;
+  };
+
+  const loginWithDemo = async () => {
+    const res = await api.demoLogin();
+    if (!res || !res.success) {
+      throw new Error(res?.error || 'Demo login is unavailable.');
+    }
+
+    const { user: authedUser, token } = res;
+    sessionStorage.setItem('privacloud_token', token);
     sessionStorage.setItem('privacloud_user_email', authedUser.email);
     sessionStorage.setItem('privacloud_session_active', 'true');
     setUser(authedUser);
@@ -68,10 +81,21 @@ export function AuthProvider({ children }) {
 
     const { user: newUser, token } = res;
     sessionStorage.setItem('privacloud_token', token);
-    sessionStorage.setItem('privacloud_demo_user', newUser.id);
     sessionStorage.setItem('privacloud_user_email', newUser.email);
     sessionStorage.setItem('privacloud_session_active', 'true');
     setUser(newUser);
+    return res;
+  };
+
+  const changePassword = async (currentPassword, newPassword, confirmPassword) => {
+    const res = await api.changePassword(currentPassword, newPassword, confirmPassword);
+    if (!res || !res.success) {
+      throw new Error(res?.error || 'Failed to update password.');
+    }
+
+    if (res.token) {
+      sessionStorage.setItem('privacloud_token', res.token);
+    }
     return res;
   };
 
@@ -98,7 +122,9 @@ export function AuthProvider({ children }) {
       loading,
       isSupabaseConfigured,
       loginWithPassword,
+      loginWithDemo,
       signupWithPassword,
+      changePassword,
       logout
     }}>
       {children}

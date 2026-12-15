@@ -26,9 +26,9 @@ PRIVACLOUD AI uses a modern three-tier decoupled cloud architecture:
 ### Q3: How is user storage quota enforced in the cloud drive?
 **Answer:**
 Quota is enforced on the server, not just in the client UI:
-1. We define a hard limit of 100 MB (`USER_QUOTA_BYTES = 100 * 1024 * 1024`) per user and 5 MB per individual file.
+1. We define a configurable per-user limit using `USER_QUOTA_GB` (10 GB by default) and a 25 MB per-file limit.
 2. On file upload, the backend calculates the current cumulative storage used by summing the `size_bytes` column for all files belonging to `user_id`.
-3. If `current_used + new_file.size > 100 MB`, the server rejects the upload with an `HTTP 400 STORAGE_QUOTA_EXCEEDED` error and immediately discards the memory buffer before any database write or OCR operation occurs.
+3. If `current_used + new_file.size` exceeds the configured quota, the server rejects the upload with an `HTTP 400 STORAGE_QUOTA_EXCEEDED` error before any database write or OCR operation occurs.
 
 ---
 
@@ -122,8 +122,8 @@ The system guarantees that raw sensitive credentials are never persisted:
 1. **Metadata Probe:** Recipient opens `https://domain.com/transfer/:token`. The frontend calls `GET /api/transfer/:token`. The server validates that the token hash exists, is in `ACTIVE` status, and has not passed `expires_at`. It returns only safe metadata (filename, risk level, masked status).
 2. **Recipient Identification:** The recipient enters their email. The server verifies that the entered email strictly matches `authorized_email`.
 3. **OTP Dispatch:** The server generates a 6-digit cryptographically secure OTP, stores its SHA-256 hash with a 5-minute expiry, and dispatches it to the recipient's inbox via Nodemailer SMTP.
-4. **OTP Verification:** Recipient inputs the 6 digits in auto-focus input boxes. The server validates the hash, increments the attempt counter (locking out after 5 failures), and marks `otp_verified = true`.
-5. **Atomic Claim & Stream:** The recipient clicks "Download Protected File". The server runs an atomic transaction to transition status to `USED` and streams the masked PNG file directly to the client.
+4. **OTP Verification:** Recipient inputs the 6 digits in auto-focus input boxes. The server validates the hash, enforces the five-attempt limit, and returns a short-lived random download credential while storing only its hash.
+5. **Atomic Claim & Stream:** The recipient sends that credential with the download request. The server conditionally changes the share from `VERIFIED` to `USED` only while the credential and link are valid, then streams the masked PNG.
 
 ---
 
@@ -132,21 +132,17 @@ The system guarantees that raw sensitive credentials are never persisted:
 Multiple defense layers are implemented:
 1. **5-Attempt Rate Lockout:** The `shares` table tracks `otp_attempts`. If 5 invalid attempts are submitted, the share status is permanently set to `REVOKED`, destroying access.
 2. **Strict 5-Minute Time Limit:** OTPs expire automatically 5 minutes after issuance.
-3. **IP & Route Rate Limiting:** Express rate limiting limits requests to 20 per 15 minutes per IP.
-4. **Single-Use Invalidation:** Once verified, the OTP cannot be reused.
+3. **API Rate Limiting:** Express applies a general API rate limit.
+4. **Single-Use Invalidation:** A new OTP request invalidates earlier verification credentials; successful download consumes the share.
 
 ---
 
 ### Q15: How does the atomic one-time download guarantee work under concurrent requests?
 **Answer:**
 To prevent race conditions where two parallel requests both claim a single-use share:
-- In PostgreSQL, we execute an RPC function `claim_share_download` that uses `SELECT ... FOR UPDATE` row-level exclusive locking.
-- The transaction evaluates:
-  ```sql
-  SELECT status, expires_at, otp_verified FROM shares WHERE id = p_share_id FOR UPDATE;
-  ```
-- If `status = 'ACTIVE'` AND `expires_at > NOW()` AND `otp_verified = true`, it updates `status = 'USED'` and `used_at = NOW()` within that same atomic transaction.
-- The first request locks the row, updates it, and begins streaming. The second request waiting on the lock reads `status = 'USED'` and is immediately rejected with an `HTTP 410 Gone` response.
+- In the Supabase backend, the download claim is a conditional update matching the share ID, `VERIFIED` status, OTP credential hash, and both expiry times.
+- PostgreSQL applies the status update atomically; the local fallback performs the equivalent compare-and-set in one synchronous store operation.
+- Only one matching request can transition the share to `USED`; subsequent requests receive `HTTP 410 Gone`.
 
 ---
 
@@ -194,7 +190,7 @@ Row-Level Security is a PostgreSQL feature where security filters are injected i
 ### Q20: How are the 6 visual reference pages organized in the frontend?
 **Answer:**
 1. **Cosmic Login & Signup (Ref 1):** Canvas particle starfield with smooth password visibility controls and demo fast-track authentication.
-2. **Cloud Dashboard (Ref 2):** Main hub displaying 100 MB vault quota progress, KPI risk metric cards, and recent file streams.
+2. **Cloud Dashboard (Ref 2):** Main hub displaying vault quota progress (10 GB by default), KPI risk metric cards, and recent file streams.
 3. **Upload & Real-Time Scan (Ref 3):** Drag-and-drop uploader strictly accepting JPG/PNG with interactive scanning animations.
 4. **Privacy Analysis & DLP (Ref 4):** Side-by-side or toggled comparison of original (owner only) vs. masked images with detected category breakdown.
 5. **Secure Sharing Portal (Ref 5):** Link creation modal with risk-based TTL indicators, active link revocation, and the public recipient OTP portal.
@@ -228,7 +224,7 @@ Row-Level Security is a PostgreSQL feature where security filters are injected i
 ### Q24: What automated tests have been implemented, and what is your test coverage?
 **Answer:**
 We built a 26-test comprehensive verification suite using Node's native test runner (`node --test tests/extreme_master.test.js`):
-- Covers authentication, invalid logins, format validation, PDF rejection, 5 MB file size limit, 100 MB user quota, cross-user isolation, regex pattern accuracy, strict risk priorities, pixel-level black mask verification ($RGBA = [0, 0, 0, 255]$), recipient email match verification, OTP expiry, 5-attempt brute-force protection, link expiry, link revocation, atomic single-use download claim, and audit event recording.
+- Covers authentication, invalid logins, format validation, PDF rejection, 25 MB file size limit, per-user quota enforcement (10 GB by default), cross-user isolation, regex pattern accuracy, risk priorities, pixel-level black mask verification ($RGBA = [0, 0, 0, 255]$), recipient email match verification, OTP expiry, 5-attempt brute-force protection, link expiry, link revocation, atomic single-use download claim, and audit event recording.
 - **Result:** 26/26 tests passing with 100% success rate in ~1.05 seconds.
 
 ---

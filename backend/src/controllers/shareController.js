@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { isConfigured, supabase, localStore } from '../config/supabase.js';
 import { generateShareToken, hashToken, calculateExpiry } from '../utils/patterns.js';
 import { sendShareInvitationEmail } from '../services/emailService.js';
+import { recordAuditEvent } from '../services/auditService.js';
 
 /**
  * Create a secure one-to-one share for an authorized recipient email
@@ -67,26 +68,18 @@ export async function createShare(req, res) {
     if (isConfigured && supabase) {
       const { error: insertErr } = await supabase.from('shares').insert([shareRecord]);
       if (insertErr) throw insertErr;
-
-      await supabase.from('security_events').insert([{
-        user_id: userId,
-        file_id: id,
-        share_id: shareId,
-        event_type: 'SHARE_CREATED',
-        event_status: 'SUCCESS',
-        safe_metadata: { authorized_email: cleanEmail, ttl_minutes: ttlMinutes, risk_level: riskLevel }
-      }]);
     } else {
       await localStore.createShare(shareRecord);
-      await localStore.recordSecurityEvent({
-        user_id: userId,
-        file_id: id,
-        share_id: shareId,
-        event_type: 'SHARE_CREATED',
-        event_status: 'SUCCESS',
-        safe_metadata: { authorized_email: cleanEmail, ttl_minutes: ttlMinutes, risk_level: riskLevel }
-      });
     }
+
+    await recordAuditEvent({
+      userId,
+      fileId: id,
+      shareId,
+      eventType: 'SHARE_CREATED',
+      eventStatus: 'SUCCESS',
+      safeMetadata: { filename: file.filename, authorized_email: cleanEmail, ttl_minutes: ttlMinutes, risk_level: riskLevel }
+    });
 
     const frontendBase = process.env.FRONTEND_URL || 'http://localhost:5173';
     const shareUrl = `${frontendBase}/transfer/${rawToken}`;
@@ -146,26 +139,33 @@ export async function revokeShare(req, res) {
 
       await supabase.from('shares').update({ status: 'REVOKED' }).eq('id', id);
 
-      await supabase.from('security_events').insert([{
-        user_id: userId,
-        share_id: id,
-        event_type: 'SHARE_REVOKED',
-        event_status: 'SUCCESS',
-        safe_metadata: { revoked_by: userId }
-      }]);
+      await recordAuditEvent({
+        userId,
+        fileId: share.file_id,
+        shareId: id,
+        eventType: 'SHARE_REVOKED',
+        eventStatus: 'SUCCESS',
+        safeMetadata: { revoked_by: userId }
+      });
 
       return res.json({ success: true, message: 'Share link revoked permanently.' });
     } else {
       const share = Array.from((await localStore.getAllShares())).find(s => s.id === id);
-      if (!share) return res.status(404).json({ success: false, error: 'Share not found' });
+      if (!share) return res.status(404).json({ success: false, error: 'Share link not found or unauthorized.' });
+
+      const ownerFile = await localStore.getFileById(share.file_id);
+      if (!ownerFile || ownerFile.user_id !== userId) {
+        return res.status(404).json({ success: false, error: 'Share link not found or unauthorized.' });
+      }
 
       await localStore.updateShare(id, { status: 'REVOKED' });
-      await localStore.recordSecurityEvent({
-        user_id: userId,
-        share_id: id,
-        event_type: 'SHARE_REVOKED',
-        event_status: 'SUCCESS',
-        safe_metadata: { revoked_by: userId }
+      await recordAuditEvent({
+        userId,
+        fileId: share.file_id,
+        shareId: id,
+        eventType: 'SHARE_REVOKED',
+        eventStatus: 'SUCCESS',
+        safeMetadata: { filename: ownerFile.filename, revoked_by: userId }
       });
 
       return res.json({ success: true, message: 'Share link revoked permanently.' });

@@ -1,18 +1,24 @@
-FROM node:20-alpine
+FROM node:24-alpine3.25 AS build
 
 WORKDIR /app
 
-# Install build tools for sharp & native modules
-RUN apk add --no-cache python3 make g++
+RUN apk add --no-cache python3 make g++ && apk upgrade --no-cache
 
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
-COPY . .
+FROM node:24-alpine3.25 AS runtime
+
+WORKDIR /app
+RUN apk upgrade --no-cache
+
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node . .
 
 EXPOSE 5000
 
 ENV NODE_ENV=production
 ENV PORT=5000
 
+USER node
 CMD ["node", "src/server.js"]

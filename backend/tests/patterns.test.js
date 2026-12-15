@@ -40,32 +40,31 @@ describe('PRIVACLOUD AI — Pattern Recognition & Risk Scoring', () => {
     assert.strictEqual(matches.length, 2);
   });
 
-  test('Risk calculation computes correct weighted scores and levels', () => {
-    // Case 1: Low risk (only 1 email = 10 pts)
+  test('Risk calculation prioritizes identifiers and assigns current risk levels', () => {
+    // Case 1: Email-only data is low risk.
     const lowRisk = calculateRisk({ aadhaar: 0, pan: 0, phone: 0, email: 1 });
-    assert.strictEqual(lowRisk.riskScore, 10);
-    assert.strictEqual(lowRisk.riskLevel, 'Low');
+    assert.strictEqual(lowRisk.riskLevel, 'LOW');
+    assert.strictEqual(lowRisk.ttlMinutes, 15);
 
-    // Case 2: Medium risk (1 PAN = 30 pts)
+    // Case 2: Government identifiers are high risk.
     const medRisk = calculateRisk({ aadhaar: 0, pan: 1, phone: 0, email: 0 });
-    assert.strictEqual(medRisk.riskScore, 30);
-    assert.strictEqual(medRisk.riskLevel, 'Medium');
+    assert.strictEqual(medRisk.riskLevel, 'HIGH');
+    assert.strictEqual(medRisk.ttlMinutes, 5);
 
-    // Case 3: High risk (1 Aadhaar + 1 PAN = 40 + 30 = 70 pts)
+    // Case 3: Government identifiers take priority over contact information.
     const highRisk = calculateRisk({ aadhaar: 1, pan: 1, phone: 1, email: 1 });
-    assert.strictEqual(highRisk.riskScore, 90);
-    assert.strictEqual(highRisk.riskLevel, 'High');
+    assert.strictEqual(highRisk.riskLevel, 'HIGH');
+    assert.strictEqual(highRisk.ttlMinutes, 5);
 
-    // Case 4: Capped at 100 maximum
-    const maxRisk = calculateRisk({ aadhaar: 3, pan: 2, phone: 5, email: 5 });
-    assert.strictEqual(maxRisk.riskScore, 100);
-    assert.strictEqual(maxRisk.riskLevel, 'High');
+    const phoneRisk = calculateRisk({ aadhaar: 0, pan: 0, phone: 1, email: 1 });
+    assert.strictEqual(phoneRisk.riskLevel, 'MEDIUM');
+    assert.strictEqual(phoneRisk.ttlMinutes, 10);
   });
 
   test('Server-enforced TTL matches specifications: High=5m, Medium=10m, Low=15m', () => {
-    assert.strictEqual(RISK_TTL_MINUTES.High, 5);
-    assert.strictEqual(RISK_TTL_MINUTES.Medium, 10);
-    assert.strictEqual(RISK_TTL_MINUTES.Low, 15);
+    assert.strictEqual(RISK_TTL_MINUTES.HIGH, 5);
+    assert.strictEqual(RISK_TTL_MINUTES.MEDIUM, 10);
+    assert.strictEqual(RISK_TTL_MINUTES.LOW, 15);
 
     const highExpiry = calculateExpiry('High');
     assert.strictEqual(highExpiry.ttlMinutes, 5);

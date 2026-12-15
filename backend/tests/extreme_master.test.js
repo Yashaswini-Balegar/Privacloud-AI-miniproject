@@ -1,6 +1,9 @@
-import { test, describe } from 'node:test';
+import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import sharp from 'sharp';
 import { 
   PII_PATTERNS, 
@@ -11,9 +14,22 @@ import {
   generateOTP, 
   hashOTP 
 } from '../src/utils/patterns.js';
-import { localStore, USER_QUOTA_BYTES, MAX_FILE_SIZE_BYTES } from '../src/config/supabase.js';
-import { generateMaskedImage } from '../src/services/maskingService.js';
-import { scanDocument } from '../src/services/scannerService.js';
+
+const isolatedStoreDir = fs.mkdtempSync(path.join(os.tmpdir(), 'privacloud-master-test-'));
+process.env.PRIVACLOUD_LOCAL_STORAGE_DIR = isolatedStoreDir;
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  process.env.JWT_SECRET = 'test-jwt-secret-key-for-isolated-master-suite-0123456789';
+}
+
+const [{ localStore, USER_QUOTA_BYTES, MAX_FILE_SIZE_BYTES }, { generateMaskedImage }, { scanDocument }] = await Promise.all([
+  import('../src/config/supabase.js'),
+  import('../src/services/maskingService.js'),
+  import('../src/services/scannerService.js')
+]);
+
+after(() => {
+  fs.rmSync(isolatedStoreDir, { recursive: true, force: true });
+});
 
 describe('PRIVACLOUD AI — 26 Test Master Verification Suite', () => {
 

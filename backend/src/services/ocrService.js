@@ -67,7 +67,8 @@ export async function extractTextWithBoundingBoxes(imageBuffer) {
 
     return {
       fullText: data.text || '',
-      blocks: detectedBlocks
+      blocks: detectedBlocks,
+      confidence: Number.isFinite(data.confidence) ? data.confidence : 0
     };
   } finally {
     if (worker) {

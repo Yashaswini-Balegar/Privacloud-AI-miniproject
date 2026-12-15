@@ -3,7 +3,17 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getTransporter() {
+  if (process.env.PRIVACLOUD_DISABLE_SMTP === 'true') return null;
   const host = process.env.SMTP_HOST || '';
   const port = parseInt(process.env.SMTP_PORT || '587', 10);
   const user = process.env.SMTP_USER || '';
@@ -28,6 +38,7 @@ function getTransporter() {
 }
 
 export function isSmtpConfigured() {
+  if (process.env.PRIVACLOUD_DISABLE_SMTP === 'true') return false;
   return !!(process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
@@ -35,7 +46,7 @@ export function isSmtpConfigured() {
  * Sends a Secure Share Invitation to the recipient
  */
 export async function sendShareInvitationEmail({ toEmail, senderEmail, shareUrl, ttlMinutes, riskLevel, filename }) {
-  const subject = `🔒 AI CLOUD DRIVE: Confidential document shared with you (${filename})`;
+  const subject = `🔒 PrivaCloud AI: Confidential document shared with you (${filename})`;
 
   const html = `
     <!DOCTYPE html>
@@ -59,9 +70,9 @@ export async function sendShareInvitationEmail({ toEmail, senderEmail, shareUrl,
     </head>
     <body>
       <div class="card">
-        <div class="logo">🛡️ AI CLOUD DRIVE</div>
+        <div class="logo">🛡️ PrivaCloud AI</div>
         <h2>One-Time Secure Document Share</h2>
-        <p><strong>${senderEmail}</strong> has shared a privacy-protected document with you: <code>${filename}</code>.</p>
+        <p><strong>${escapeHtml(senderEmail)}</strong> has shared a privacy-protected document with you: <code>${escapeHtml(filename)}</code>.</p>
         
         <div>
           <span class="badge ${riskLevel === 'HIGH' ? 'badge-high' : riskLevel === 'MEDIUM' ? 'badge-med' : 'badge-low'}">
@@ -78,7 +89,7 @@ export async function sendShareInvitationEmail({ toEmail, senderEmail, shareUrl,
         </div>
 
         <div class="footer">
-          AI CLOUD DRIVE &bull; Privacy-Aware Cloud Storage &bull; Cryptographically Enforced TTL
+          PrivaCloud AI &bull; Privacy-Aware Cloud Storage &bull; Cryptographically Enforced TTL
         </div>
       </div>
     </body>
@@ -88,7 +99,7 @@ export async function sendShareInvitationEmail({ toEmail, senderEmail, shareUrl,
   const transporter = getTransporter();
   if (transporter) {
     try {
-      const from = process.env.SMTP_FROM || `"AI CLOUD DRIVE Security" <${process.env.SMTP_USER}>`;
+      const from = process.env.SMTP_FROM || `"PrivaCloud AI Security" <${process.env.SMTP_USER}>`;
       await transporter.sendMail({ from, to: toEmail, subject, html });
       console.log(`[Email] Invitation sent to ${toEmail}`);
       return { sent: true, mock: false };
@@ -112,7 +123,7 @@ export async function sendShareInvitationEmail({ toEmail, senderEmail, shareUrl,
  * Sends a 6-digit OTP to the recipient
  */
 export async function sendOtpEmail({ toEmail, otp, filename }) {
-  const subject = `🔐 Your Verification OTP: ${otp} (AI CLOUD DRIVE)`;
+  const subject = `🔐 Your Verification OTP: ${otp} (PrivaCloud AI)`;
 
   const html = `
     <!DOCTYPE html>
@@ -132,9 +143,9 @@ export async function sendOtpEmail({ toEmail, otp, filename }) {
     </head>
     <body>
       <div class="card">
-        <div class="logo">🛡️ AI CLOUD DRIVE</div>
+        <div class="logo">🛡️ PrivaCloud AI</div>
         <h2>One-Time Passcode (OTP)</h2>
-        <p>Use the following 6-digit code to authorize your single-use download of <strong>${filename}</strong>:</p>
+        <p>Use the following 6-digit code to authorize your single-use download of <strong>${escapeHtml(filename)}</strong>:</p>
 
         <div class="otp-box">${otp}</div>
         <div class="countdown">⏳ Valid for 5 minutes only &bull; Single-use verification</div>
@@ -144,7 +155,7 @@ export async function sendOtpEmail({ toEmail, otp, filename }) {
         </p>
 
         <div class="footer">
-          AI CLOUD DRIVE Security Shield &bull; Zero-Plaintext Cloud Transfer
+          PrivaCloud AI Security Shield &bull; Zero-Plaintext Cloud Transfer
         </div>
       </div>
     </body>
@@ -154,7 +165,7 @@ export async function sendOtpEmail({ toEmail, otp, filename }) {
   const transporter = getTransporter();
   if (transporter) {
     try {
-      const from = process.env.SMTP_FROM || `"AI CLOUD DRIVE Security" <${process.env.SMTP_USER}>`;
+      const from = process.env.SMTP_FROM || `"PrivaCloud AI Security" <${process.env.SMTP_USER}>`;
       await transporter.sendMail({ from, to: toEmail, subject, html });
       console.log(`[Email] REAL OTP sent to ${toEmail}`);
       return { sent: true, mock: false };
@@ -169,6 +180,72 @@ export async function sendOtpEmail({ toEmail, otp, filename }) {
     console.log(`To: ${toEmail}`);
     console.log(`OTP: >>> ${otp} <<<`);
     console.log(`Valid: 5 Minutes (Max 3 attempts)`);
+    console.log(`======================================================\n`);
+    return { sent: true, mock: true, otp };
+  }
+}
+
+/**
+ * Sends a 6-digit Password Recovery OTP to the account owner
+ */
+export async function sendPasswordResetEmail({ toEmail, userName, otp, expiresMinutes = 10 }) {
+  const subject = `🔑 Your Password Recovery Code: ${otp} (PrivaCloud AI)`;
+  const safeName = escapeHtml(userName || toEmail);
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #F8FAFC; color: #0F172A; padding: 24px; margin: 0; }
+        .card { max-width: 480px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 32px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); text-align: center; }
+        .logo { color: #0F766E; font-size: 20px; font-weight: 800; margin-bottom: 18px; }
+        h2 { color: #0F172A; font-size: 20px; margin: 0 0 10px 0; }
+        p { color: #475569; font-size: 13px; line-height: 1.5; margin-bottom: 20px; }
+        .otp-box { font-family: 'Courier New', monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #0F766E; background: #F0FDFA; padding: 16px 24px; border-radius: 12px; border: 2px dashed #0F766E; margin: 18px 0; display: inline-block; }
+        .countdown { color: #B91C1C; font-size: 12px; font-weight: 600; margin-top: 8px; }
+        .footer { font-size: 11px; color: #64748B; margin-top: 26px; border-top: 1px solid #E2E8F0; padding-top: 14px; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <div class="logo">🛡️ PrivaCloud AI</div>
+        <h2>Password Recovery Verification</h2>
+        <p>Hello <strong>${safeName}</strong>, use the 6-digit recovery code below to reset the password for your PrivaCloud AI vault account:</p>
+
+        <div class="otp-box">${escapeHtml(otp)}</div>
+        <div class="countdown">⏳ Valid for ${expiresMinutes} minutes &bull; Single-use recovery code</div>
+
+        <p style="margin-top: 20px; font-size: 12px; color: #64748B;">
+          If you did not request a password reset, you can safely ignore this email. Your existing password remains unchanged.
+        </p>
+
+        <div class="footer">
+          PrivaCloud AI &bull; Secure File Vault Authentication Enclave
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const transporter = getTransporter();
+  if (transporter) {
+    try {
+      const from = process.env.SMTP_FROM || `"PrivaCloud AI Security" <${process.env.SMTP_USER}>`;
+      await transporter.sendMail({ from, to: toEmail, subject, html });
+      console.log(`[Email] Password recovery code sent to ${toEmail}`);
+      return { sent: true, mock: false };
+    } catch (err) {
+      console.error('[Email Error] Failed to send password recovery email:', err.message);
+      return { sent: false, mock: true, otp, error: err.message };
+    }
+  } else {
+    console.log(`\n======================================================`);
+    console.log(`[MOCK SMTP DISPATCH] Password Recovery OTP`);
+    console.log(`To: ${toEmail}`);
+    console.log(`OTP: >>> ${otp} <<<`);
+    console.log(`Valid: ${expiresMinutes} Minutes (Max 5 attempts)`);
     console.log(`======================================================\n`);
     return { sent: true, mock: true, otp };
   }

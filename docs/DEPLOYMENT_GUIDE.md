@@ -1,6 +1,6 @@
-# AI CLOUD DRIVE — Cloud Deployment & Live Access Guide
+# PrivaCloud AI — Cloud Deployment & Live Access Guide
 
-This guide details the exact steps to deploy **AI CLOUD DRIVE — Privacy-Aware Cloud Storage** to the public internet so that anyone in the world can access it from their phone or laptop.
+This guide details the steps to deploy **PrivaCloud AI — Privacy-Aware Cloud Storage** so users can access it from a browser.
 
 ---
 
@@ -49,7 +49,7 @@ This guide details the exact steps to deploy **AI CLOUD DRIVE — Privacy-Aware 
 1. Open your [Google Account](https://myaccount.google.com).
 2. Go to **Security** -> Enable **2-Step Verification** (if not already enabled).
 3. Search for or navigate to [App Passwords](https://myaccount.google.com/apppasswords).
-4. Name the app `AI Cloud Drive` and click **Create**.
+4. Name the app `PrivaCloud AI` and click **Create**.
 5. Copy the generated **16-character password** (e.g. `abcd efgh ijkl mnop`).
 
 ---
@@ -80,7 +80,7 @@ This guide details the exact steps to deploy **AI CLOUD DRIVE — Privacy-Aware 
    | `SMTP_SERVICE` | `gmail` |
    | `SMTP_USER` | *your-email@gmail.com* |
    | `SMTP_PASS` | *your-16-character-app-password* |
-   | `SMTP_FROM` | `"AI CLOUD DRIVE Security" <your-email@gmail.com>` |
+   | `SMTP_FROM` | `"PrivaCloud AI Security" <your-email@gmail.com>` |
 7. Click **Create Web Service**.
 8. Render will build and deploy your backend. Copy your public service URL (e.g. `https://ai-cloud-drive-backend.onrender.com`).
 

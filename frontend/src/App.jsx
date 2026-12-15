@@ -11,6 +11,7 @@ import PrivacyAnalysis from './pages/PrivacyAnalysis';
 import SecureSharing from './pages/SecureSharing';
 import SecurityActivity from './pages/SecurityActivity';
 import Analytics from './pages/Analytics';
+import AccountSettings from './pages/AccountSettings';
 import TransferPage from './pages/TransferPage';
 import { api } from './services/api';
 
@@ -38,10 +39,10 @@ function ProtectedLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-cosmic-950 flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
         <div className="flex flex-col items-center space-y-4">
-          <div className="w-10 h-10 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-slate-400 font-mono tracking-wide">Initializing AI CLOUD DRIVE Security Enclave...</p>
+          <div className="w-10 h-10 border-2 border-[#0F766E] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs text-[#475569] font-mono tracking-wide">Initializing Privacloud AI Security Enclave...</p>
         </div>
       </div>
     );
@@ -52,7 +53,7 @@ function ProtectedLayout() {
   }
 
   return (
-    <div className="min-h-screen flex bg-cosmic-950 text-slate-100 antialiased selection:bg-violet-600/30 selection:text-violet-200">
+    <div className="min-h-screen flex bg-[#F8FAFC] text-[#0F172A] antialiased selection:bg-[#0F766E]/15 selection:text-[#0F766E]">
       {/* Reference 2 Left Navigation Sidebar */}
       <Sidebar quota={quota} />
 
@@ -103,7 +104,7 @@ export default function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          {/* Reference 1: Cosmic Animated Login / Signup */}
+          {/* Authentication: Sign In / Create Account / Password Recovery */}
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Login />} />
 
@@ -119,6 +120,7 @@ export default function App() {
             <Route path="shares" element={<SecureSharingView />} />
             <Route path="activity" element={<SecurityActivity />} />
             <Route path="analytics" element={<AnalyticsView />} />
+            <Route path="settings" element={<AccountSettings />} />
           </Route>
 
           {/* Catch-all */}

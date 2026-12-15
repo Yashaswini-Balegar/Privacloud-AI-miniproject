@@ -19,7 +19,7 @@ describe('PRIVACLOUD AI — OCR Scanner & Masking Integration', () => {
     const result = await scanDocument(imageBuffer);
 
     assert.ok(result);
-    assert.strictEqual(result.riskLevel, 'High', 'Document with Aadhaar and PAN should be High Risk');
+    assert.strictEqual(result.riskLevel, 'HIGH', 'Document with Aadhaar and PAN should be High Risk');
     assert.ok(result.riskScore >= 50, `Score should be >= 50, got: ${result.riskScore}`);
     assert.ok(result.counts.aadhaar >= 1, 'Should detect at least 1 Aadhaar number');
     assert.ok(result.counts.pan >= 1, 'Should detect at least 1 PAN card');

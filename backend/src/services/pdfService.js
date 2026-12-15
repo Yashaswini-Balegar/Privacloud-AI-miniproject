@@ -118,7 +118,14 @@ export async function processPdfDocument(pdfBuffer, filename = 'document.pdf') {
   }
 
   // Recalculate combined risk score
-  const { riskScore, riskLevel } = calculateRisk(aggregateCounts);
+  const { riskLevel } = calculateRisk(aggregateCounts);
+  const riskScore = Math.min(
+    100,
+    (aggregateCounts.aadhaar * 40) +
+    (aggregateCounts.pan * 30) +
+    (aggregateCounts.phone * 10) +
+    (aggregateCounts.email * 10)
+  );
 
   const finalScanResult = {
     riskScore,

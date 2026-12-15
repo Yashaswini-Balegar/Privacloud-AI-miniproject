@@ -1,6 +1,8 @@
+import crypto from 'crypto';
 import { isConfigured, supabase, STORAGE_BUCKET, localStore } from '../config/supabase.js';
 import { hashToken, generateOTP, hashOTP } from '../utils/patterns.js';
-import { sendOtpEmail } from '../services/emailService.js';
+import { isSmtpConfigured, sendOtpEmail } from '../services/emailService.js';
+import { recordAuditEvent } from '../services/auditService.js';
 
 /**
  * Public Transfer: Step 1 - Inspect shared link status
@@ -58,23 +60,18 @@ export async function getTransferInfo(req, res) {
     if (now > expiresAt) {
       if (isConfigured && supabase) {
         await supabase.from('shares').update({ status: 'EXPIRED' }).eq('id', share.id);
-        await supabase.from('security_events').insert([{
-          file_id: share.file_id,
-          share_id: share.id,
-          event_type: 'LINK_EXPIRED',
-          event_status: 'INFO',
-          safe_metadata: { expired_at: share.expires_at }
-        }]);
       } else {
         await localStore.updateShare(share.id, { status: 'EXPIRED' });
-        await localStore.recordSecurityEvent({
-          file_id: share.file_id,
-          share_id: share.id,
-          event_type: 'LINK_EXPIRED',
-          event_status: 'INFO',
-          safe_metadata: { expired_at: share.expires_at }
-        });
       }
+
+      await recordAuditEvent({
+        userId: file?.user_id || null,
+        fileId: share.file_id,
+        shareId: share.id,
+        eventType: 'LINK_EXPIRED',
+        eventStatus: 'INFO',
+        safeMetadata: { filename: file?.filename, expired_at: share.expires_at }
+      });
 
       return res.status(410).json({
         success: false,
@@ -144,24 +141,14 @@ export async function requestOtp(req, res) {
 
     // Validate Authorized Email Match
     if (email.trim().toLowerCase() !== share.authorized_email.toLowerCase()) {
-      // Record failed access attempt
-      if (isConfigured && supabase) {
-        await supabase.from('security_events').insert([{
-          file_id: share.file_id,
-          share_id: share.id,
-          event_type: 'ACCESS_DENIED',
-          event_status: 'FAILURE',
-          safe_metadata: { reason: 'EMAIL_MISMATCH' }
-        }]);
-      } else {
-        await localStore.recordSecurityEvent({
-          file_id: share.file_id,
-          share_id: share.id,
-          event_type: 'ACCESS_DENIED',
-          event_status: 'FAILURE',
-          safe_metadata: { reason: 'EMAIL_MISMATCH' }
-        });
-      }
+      await recordAuditEvent({
+        userId: file?.user_id || null,
+        fileId: share.file_id,
+        shareId: share.id,
+        eventType: 'ACCESS_DENIED',
+        eventStatus: 'FAILURE',
+        safeMetadata: { filename: file?.filename, reason: 'EMAIL_MISMATCH' }
+      });
 
       return res.status(403).json({
         success: false,
@@ -178,27 +165,17 @@ export async function requestOtp(req, res) {
       otp_hash: otpHash,
       otp_expires_at: otpExpiresAt.toISOString(),
       otp_attempts: 0,
-      status: 'OTP_PENDING'
+      status: 'OTP_PENDING',
+      verified_at: null,
+      otp_verification_hash: null,
+      otp_verification_expires_at: null
     };
 
     if (isConfigured && supabase) {
-      await supabase.from('shares').update(updates).eq('id', share.id);
-      await supabase.from('security_events').insert([{
-        file_id: share.file_id,
-        share_id: share.id,
-        event_type: 'OTP_REQUESTED',
-        event_status: 'SUCCESS',
-        safe_metadata: { recipient: share.authorized_email }
-      }]);
+      const { error } = await supabase.from('shares').update(updates).eq('id', share.id);
+      if (error) throw error;
     } else {
       await localStore.updateShare(share.id, updates);
-      await localStore.recordSecurityEvent({
-        file_id: share.file_id,
-        share_id: share.id,
-        event_type: 'OTP_REQUESTED',
-        event_status: 'SUCCESS',
-        safe_metadata: { recipient: share.authorized_email }
-      });
     }
 
     // Send email dispatch
@@ -208,12 +185,27 @@ export async function requestOtp(req, res) {
       filename: file?.filename || 'Protected Document'
     });
 
+    await recordAuditEvent({
+      userId: file?.user_id || null,
+      fileId: share.file_id,
+      shareId: share.id,
+      eventType: 'OTP_REQUESTED',
+      eventStatus: emailResult.sent && !emailResult.mock ? 'SUCCESS' : 'WARNING',
+      safeMetadata: { filename: file?.filename, recipient: share.authorized_email }
+    });
+
+    if (!emailResult.sent || ((isConfigured || process.env.NODE_ENV === 'production') && !isSmtpConfigured())) {
+      return res.status(503).json({
+        success: false,
+        error: 'Email delivery is unavailable. Please try again later.'
+      });
+    }
+
     return res.json({
       success: true,
       message: `A 6-digit verification code has been dispatched to ${share.authorized_email}.`,
       otp_expires_at: otpExpiresAt.toISOString(),
-      // In local dev/mock mode, return OTP for instant evaluation testing
-      ...(emailResult.mock ? { dev_otp: otp } : {})
+      ...(emailResult.mock && !isConfigured && process.env.NODE_ENV !== 'production' ? { dev_otp: otp } : {})
     });
   } catch (err) {
     console.error('Request OTP error:', err);
@@ -235,23 +227,30 @@ export async function verifyOtp(req, res) {
 
     const tokenHash = hashToken(token);
     let share = null;
+    let file = null;
 
     if (isConfigured && supabase) {
-      const { data } = await supabase.from('shares').select('*').eq('token_hash', tokenHash).maybeSingle();
+      const { data } = await supabase.from('shares').select('*, files(*)').eq('token_hash', tokenHash).maybeSingle();
       share = data;
+      file = share?.files;
     } else {
       share = await localStore.getShareByTokenHash(tokenHash);
+      if (share) file = await localStore.getFileById(share.file_id);
     }
 
     if (!share) return res.status(404).json({ success: false, error: 'Link not found.' });
 
     // Enforce limits and expiry
-    if (new Date() > new Date(share.expires_at)) {
-      return res.status(410).json({ success: false, error: 'This share link has expired.' });
+    if (['USED', 'REVOKED', 'EXPIRED'].includes(share.status) || new Date() > new Date(share.expires_at)) {
+      return res.status(410).json({ success: false, error: 'This share link is no longer active.' });
     }
 
     if (email.trim().toLowerCase() !== share.authorized_email.toLowerCase()) {
       return res.status(403).json({ success: false, error: 'Unauthorized email.' });
+    }
+
+    if (share.status !== 'OTP_PENDING') {
+      return res.status(409).json({ success: false, error: 'Request a current verification code before verifying.' });
     }
 
     if (!share.otp_expires_at || new Date() > new Date(share.otp_expires_at)) {
@@ -268,24 +267,34 @@ export async function verifyOtp(req, res) {
       const newAttempts = (share.otp_attempts || 0) + 1;
 
       if (isConfigured && supabase) {
-        await supabase.from('shares').update({ otp_attempts: newAttempts }).eq('id', share.id);
-        await supabase.from('security_events').insert([{
-          file_id: share.file_id,
-          share_id: share.id,
-          event_type: 'OTP_REJECTED',
-          event_status: 'FAILURE',
-          safe_metadata: { attempts: newAttempts }
-        }]);
+        const { data, error } = await supabase
+          .from('shares')
+          .update({ otp_attempts: newAttempts })
+          .eq('id', share.id)
+          .eq('status', 'OTP_PENDING')
+          .eq('otp_attempts', share.otp_attempts)
+          .lt('otp_attempts', 5)
+          .select('id')
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) {
+          return res.status(429).json({ success: false, error: 'Maximum verification attempts exceeded. Please request a new OTP.' });
+        }
       } else {
-        await localStore.updateShare(share.id, { otp_attempts: newAttempts });
-        await localStore.recordSecurityEvent({
-          file_id: share.file_id,
-          share_id: share.id,
-          event_type: 'OTP_REJECTED',
-          event_status: 'FAILURE',
-          safe_metadata: { attempts: newAttempts }
-        });
+        const incremented = await localStore.incrementShareOtpAttempts(share.id, share.otp_attempts);
+        if (!incremented) {
+          return res.status(429).json({ success: false, error: 'Maximum verification attempts exceeded. Please request a new OTP.' });
+        }
       }
+
+      await recordAuditEvent({
+        userId: file?.user_id || null,
+        fileId: share.file_id,
+        shareId: share.id,
+        eventType: 'OTP_REJECTED',
+        eventStatus: 'FAILURE',
+        safeMetadata: { filename: file?.filename, attempts: newAttempts }
+      });
 
       return res.status(400).json({
         success: false,
@@ -293,36 +302,64 @@ export async function verifyOtp(req, res) {
       });
     }
 
-    // Mark as VERIFIED
+    const downloadToken = crypto.randomBytes(32).toString('hex');
+    const downloadTokenExpiresAt = new Date(Math.min(
+      Date.now() + 5 * 60 * 1000,
+      new Date(share.expires_at).getTime()
+    ));
+
+    // Bind download authorization to the client that completed this OTP challenge.
     const updates = {
       status: 'VERIFIED',
-      verified_at: new Date().toISOString()
+      verified_at: new Date().toISOString(),
+      otp_verification_hash: hashToken(downloadToken),
+      otp_verification_expires_at: downloadTokenExpiresAt.toISOString()
     };
 
     if (isConfigured && supabase) {
-      await supabase.from('shares').update(updates).eq('id', share.id);
-      await supabase.from('security_events').insert([{
-        file_id: share.file_id,
-        share_id: share.id,
-        event_type: 'OTP_VERIFIED',
-        event_status: 'SUCCESS',
-        safe_metadata: { verified_recipient: share.authorized_email }
-      }]);
+      const { data, error } = await supabase
+        .from('shares')
+        .update(updates)
+        .eq('id', share.id)
+        .eq('status', 'OTP_PENDING')
+        .eq('otp_hash', share.otp_hash)
+        .eq('otp_attempts', share.otp_attempts)
+        .lt('otp_attempts', 5)
+        .gt('otp_expires_at', new Date().toISOString())
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        return res.status(409).json({ success: false, error: 'This verification code has already been used. Request a new code.' });
+      }
     } else {
-      await localStore.updateShare(share.id, updates);
-      await localStore.recordSecurityEvent({
-        file_id: share.file_id,
-        share_id: share.id,
-        event_type: 'OTP_VERIFIED',
-        event_status: 'SUCCESS',
-        safe_metadata: { verified_recipient: share.authorized_email }
-      });
+      const verified = await localStore.verifyShareOtp(
+        share.id,
+        share.otp_hash,
+        share.otp_attempts,
+        share.otp_expires_at,
+        updates
+      );
+      if (!verified) {
+        return res.status(409).json({ success: false, error: 'This verification code has already been used. Request a new code.' });
+      }
     }
+
+    await recordAuditEvent({
+      userId: file?.user_id || null,
+      fileId: share.file_id,
+      shareId: share.id,
+      eventType: 'OTP_VERIFIED',
+      eventStatus: 'SUCCESS',
+      safeMetadata: { filename: file?.filename, verified_recipient: share.authorized_email }
+    });
 
     return res.json({
       success: true,
       message: 'Identity verified successfully. You may now download your protected document.',
-      status: 'VERIFIED'
+      status: 'VERIFIED',
+      download_token: downloadToken,
+      download_token_expires_at: downloadTokenExpiresAt.toISOString()
     });
   } catch (err) {
     console.error('Verify OTP error:', err);
@@ -337,7 +374,7 @@ export async function verifyOtp(req, res) {
 export async function downloadMaskedFile(req, res) {
   try {
     const { token } = req.params;
-    const { email } = req.body;
+    const { email, download_token: downloadToken } = req.body;
 
     const tokenHash = hashToken(token);
     let share = null;
@@ -370,40 +407,100 @@ export async function downloadMaskedFile(req, res) {
       });
     }
 
+    if (!email || email.trim().toLowerCase() !== share.authorized_email.toLowerCase()) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access Denied: Authorized recipient email is required for download.'
+      });
+    }
+
+    if (!downloadToken || !share.otp_verification_hash || !share.otp_verification_expires_at) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access Denied: Complete email OTP verification in this session before downloading.'
+      });
+    }
+
+    const presentedTokenHash = hashToken(downloadToken);
+    const expectedTokenHash = Buffer.from(share.otp_verification_hash, 'hex');
+    const presentedTokenHashBuffer = Buffer.from(presentedTokenHash, 'hex');
+    if (
+      expectedTokenHash.length !== presentedTokenHashBuffer.length ||
+      !crypto.timingSafeEqual(expectedTokenHash, presentedTokenHashBuffer)
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access Denied: Complete email OTP verification in this session before downloading.'
+      });
+    }
+
+    if (new Date() > new Date(share.otp_verification_expires_at)) {
+      return res.status(403).json({
+        success: false,
+        error: 'OTP verification expired. Request a new code to continue.'
+      });
+    }
+
     if (new Date() > new Date(share.expires_at)) {
       return res.status(410).json({ success: false, error: 'HTTP 410 Gone: This share link has expired.' });
+    }
+
+    // Never expose unmasked sensitive original if masking is required
+    if (file?.risk_level && file.risk_level !== 'NONE' && !file?.storage_path_masked) {
+      return res.status(409).json({
+        success: false,
+        error: 'Protected masked copy is not available for this sensitive document.'
+      });
     }
 
     // Atomically claim the share: mark status = 'USED'
     const usedAt = new Date().toISOString();
     if (isConfigured && supabase) {
-      const { error: updateErr } = await supabase
+      const { data: claimed, error: updateErr } = await supabase
         .from('shares')
         .update({ status: 'USED', used_at: usedAt })
         .eq('id', share.id)
-        .eq('status', 'VERIFIED'); // Optimistic locking guard
+        .eq('status', 'VERIFIED')
+        .eq('otp_verification_hash', presentedTokenHash)
+        .gt('otp_verification_expires_at', usedAt)
+        .gt('expires_at', usedAt)
+        .select('id')
+        .maybeSingle();
 
       if (updateErr) throw updateErr;
-
-      await supabase.from('security_events').insert([{
-        file_id: share.file_id,
-        share_id: share.id,
-        event_type: 'DOWNLOAD_COMPLETED',
-        event_status: 'SUCCESS',
-        safe_metadata: { downloaded_by: share.authorized_email }
-      }]);
+      if (!claimed) {
+        return res.status(410).json({
+          success: false,
+          error: 'HTTP 410 Gone: This one-time document has already been downloaded and the link is now closed.',
+          code: 'SHARE_ALREADY_USED'
+        });
+      }
     } else {
-      await localStore.updateShare(share.id, { status: 'USED', used_at: usedAt });
-      await localStore.recordSecurityEvent({
-        file_id: share.file_id,
-        share_id: share.id,
-        event_type: 'DOWNLOAD_COMPLETED',
-        event_status: 'SUCCESS',
-        safe_metadata: { downloaded_by: share.authorized_email }
+      const claimed = await localStore.claimShareDownload({
+        shareId: share.id,
+        email: share.authorized_email,
+        verificationHash: presentedTokenHash,
+        now: usedAt
       });
+      if (!claimed) {
+        return res.status(410).json({
+          success: false,
+          error: 'HTTP 410 Gone: This one-time document has already been downloaded and the link is now closed.',
+          code: 'SHARE_ALREADY_USED'
+        });
+      }
     }
 
-    // Fetch ONLY the masked copy from storage
+    await recordAuditEvent({
+      userId: file?.user_id || null,
+      fileId: share.file_id,
+      shareId: share.id,
+      eventType: 'DOWNLOAD_COMPLETED',
+      eventStatus: 'SUCCESS',
+      safeMetadata: { filename: file?.filename, downloaded_by: share.authorized_email }
+    });
+
+    // Fetch the masked copy for sensitive files, or the clean original for files with no detected PII.
     const targetPath = file?.storage_path_masked || file?.storage_path_original;
     let fileBuffer = null;
 
@@ -417,8 +514,15 @@ export async function downloadMaskedFile(req, res) {
       fileBuffer = r.data;
     }
 
-    const safeFilename = `masked-${(file?.filename || 'document').replace(/\.[^/.]+$/, '')}.png`;
-    res.setHeader('Content-Type', 'image/png');
+    const isMasked = Boolean(file?.storage_path_masked);
+    const mimeType = isMasked
+      ? 'image/png'
+      : ({ 'image/jpeg': 'image/jpeg', 'image/jpg': 'image/jpeg', 'image/png': 'image/png' }[file?.mime_type] || 'application/octet-stream');
+    const sourceName = file?.filename || 'document';
+    const extension = isMasked ? '.png' : (mimeType === 'image/jpeg' ? '.jpg' : mimeType === 'image/png' ? '.png' : '');
+    const baseName = sourceName.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') || 'document';
+    const safeFilename = `${isMasked ? 'masked-' : ''}${baseName}${extension}`;
+    res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
     return res.send(fileBuffer);
   } catch (err) {

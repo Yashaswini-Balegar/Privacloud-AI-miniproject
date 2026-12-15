@@ -4,41 +4,31 @@
 
 @layer base {
   body {
-    @apply bg-cosmic-950 text-slate-100 font-sans antialiased selection:bg-violet-600/30 selection:text-violet-200;
-    background-color: #080b12;
-    /* Subtle cybersecurity mesh background */
-    background-image: 
-      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124, 58, 237, 0.12), transparent),
-      radial-gradient(ellipse 60% 40% at 90% 90%, rgba(6, 182, 212, 0.06), transparent);
-    background-attachment: fixed;
+    @apply font-sans font-normal antialiased;
+    background-color: #F8FAFC;
+    color: #0F172A;
   }
 }
 
-/* Layered Glassmorphic Card Utilities */
+/* Formal Light Card Utilities (no glassmorphism or glow) */
 .cyber-panel {
-  background: rgba(13, 18, 31, 0.75);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.08), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
 }
 
 .cyber-panel-elevated {
-  background: rgba(17, 23, 40, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
 }
 
 .cyber-card-interactive {
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .cyber-card-interactive:hover {
-  background: rgba(22, 31, 54, 0.95);
-  border-color: rgba(139, 92, 246, 0.4);
-  transform: translateY(-2px);
-  box-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.7), 0 0 20px -4px rgba(124, 58, 237, 0.2);
+  border-color: #CBD5E1;
+  box-shadow: 0 4px 8px -2px rgba(15, 23, 42, 0.08);
 }
 
 /* Custom Scrollbar */
@@ -48,44 +38,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #080b12;
+  background: #F1F5F9;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1c2744;
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #243258;
-}
-
-/* Radar Scan Line Animation for OCR Dropzone */
-@keyframes cyber-radar {
-  0% {
-    top: 0%;
-    opacity: 0.9;
-  }
-  50% {
-    top: 96%;
-    opacity: 0.9;
-  }
-  100% {
-    top: 0%;
-    opacity: 0.9;
-  }
-}
-
-.animate-cyber-radar {
-  animation: cyber-radar 3.2s ease-in-out infinite;
-}
-
-/* Subtle Pulse Glow */
-@keyframes subtle-glow {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.8; }
-}
-
-.animate-subtle-glow {
-  animation: subtle-glow 4s ease-in-out infinite;
+  background: #94A3B8;
 }

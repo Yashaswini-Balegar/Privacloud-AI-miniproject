@@ -44,7 +44,7 @@
 ## 3. Abstract
 In today's digital cloud ecosystem, users routinely upload identity documents, financial statements, and personal records to cloud drives (e.g., Google Drive, Dropbox, OneDrive) without visibility into the sensitive Personally Identifiable Information (PII) contained within them. When sharing documents, users face an "all-or-nothing" dilemma: sharing an image exposes raw credentials (such as 12-digit Aadhaar numbers, 10-character PAN identifiers, mobile numbers, and emails) without recipient restriction or time bounding.
 
-**PRIVACLOUD AI** solves this critical vulnerability through a privacy-aware cloud storage platform built on zero-knowledge and Data Loss Prevention (DLP) principles. Upon uploading an image (JPG, JPEG, PNG, up to 5 MB per file, within a 100 MB per-user vault quota), the system automatically executes server-side Optical Character Recognition (OCR) via Tesseract.js. It deterministically classifies documents into strict priority risk tiers: **HIGH** (Aadhaar or PAN, 5-minute TTL), **MEDIUM** (Phone, 10-minute TTL), **LOW** (Email, 15-minute TTL), and **NONE**. For sensitive files, an opaque, irreversible server-rendered masked copy is synthesized using Sharp compositing, permanently baking solid black rectangles ($#000000$) over detected credentials while preserving the original securely in the owner's private vault. 
+**PRIVACLOUD AI** addresses this risk through privacy-aware storage and Data Loss Prevention (DLP). On upload, the server processes JPG, JPEG, and PNG images up to 25 MB each, within a configurable per-user quota of 10 GB by default. It runs server-side Optical Character Recognition (OCR) via Tesseract.js and classifies documents into risk tiers: **HIGH** (Aadhaar or PAN, 5-minute TTL), **MEDIUM** (Phone, 10-minute TTL), **LOW** (Email, 15-minute TTL), and **NONE**. For sensitive files, an opaque, irreversible masked copy is generated using Sharp compositing, permanently burning solid black rectangles ($#000000$) over detected credentials while preserving the original in the owner's private vault.
 
 Public transfer operates under a **Zero-Trust One-Time Ephemeral Exchange**: the sender assigns a single authorized recipient email; the recipient accesses an unauthenticated portal (`/transfer/:token`) using a 256-bit cryptographically secure token, verifies identity through a time-limited 6-digit email OTP, and performs an atomic single-use download that transitions the share state to `USED` (`HTTP 410 Gone` on subsequent attempts). All operations generate an immutable security audit trail with zero plaintext PII persistence.
 
@@ -61,7 +61,7 @@ PRIVACLOUD AI was engineered to bridge these gaps, offering an enterprise-grade 
 
 ### 4.1 Target User Personas & Ecosystem Applications
 
-| User Category | How AI Cloud Drive Helps |
+| User Category | How PrivaCloud AI Helps |
 | :--- | :--- |
 | **College students** | Share certificates while hiding personal details. |
 | **Job applicants** | Share identity documents more safely with HR. |
@@ -87,7 +87,7 @@ To design and construct an end-to-end cloud storage and document transfer system
 - **Automated DLP Pipeline:** Integrate high-resolution image preprocessing with OCR and regex engines for deterministic credential detection.
 - **Pixel-Level Permanent Redaction:** Replace sensitive coordinate regions with opaque black pixels ($RGBA = [0, 0, 0, 255]$), eliminating client-side inspection vulnerabilities.
 - **Cryptographic Ephemeral Sharing:** Employ SHA-256 token hashing, single authorized recipient validation, and transactional database state transitions (`ACTIVE` $\rightarrow$ `USED` / `REVOKED` / `EXPIRED`).
-- **Quota & Format Enforcement:** Strictly accept JPG/JPEG/PNG formats (rejecting non-image formats such as PDF), enforcing a 5 MB file size limit and a 100 MB per-user quota.
+- **Quota & Format Enforcement:** Accept JPG/JPEG/PNG formats (rejecting non-image formats such as PDF), enforce a 25 MB per-file limit, and apply a configurable per-user quota (10 GB by default).
 
 ### System Scope
 - **Included:** Authenticated user vault, drag-and-drop uploader with live scanning animation, side-by-side DLP analysis viewer, secure sharing creator, public recipient transfer portal with OTP auto-focus, security audit activity stream, and comprehensive unit/integration test suite.
@@ -120,7 +120,7 @@ PRIVACLOUD AI employs a decoupled three-tier cloud architecture:
                                   ▼
 +------------------------------------------------------------------+
 |                      APPLICATION TIER (Node.js / Express)        |
-|  - Auth Middleware (JWT / Demo) - Multer 5MB / 100MB Quota Guard |
+|  - Auth Middleware (JWT / Demo) - Multer 25MB / 10GB Default Quota Guard |
 |  - Preprocessing Engine (Sharp) - OCR Engine (Tesseract.js)      |
 |  - Regex Scanner Service        - Masking Service (Sharp SVG)    |
 |  - Share / Transfer Controller  - Email Service (Nodemailer)     |
@@ -146,15 +146,15 @@ PRIVACLOUD AI employs a decoupled three-tier cloud architecture:
    - A 6-digit numeric OTP ($100000 - 999999$) is generated, hashed with SHA-256, and assigned a 5-minute validity window.
    - Maximum 5 failed attempts allowed before permanent lockdown (`MAX_ATTEMPTS_EXCEEDED`).
 4. **Atomic Claim Concurrency Protection:**
-   - PostgreSQL RPC function `claim_share_download` locks the row with `FOR UPDATE`.
-   - Checks `status = 'ACTIVE'`, `expires_at > NOW()`, and `otp_verified = true`.
-   - Transitions `status` to `'USED'` atomically in the same transaction, guaranteeing that race conditions or concurrent curl requests return `HTTP 410 Gone`.
+   - Supabase download claims conditionally update the share using its `VERIFIED` status, hashed OTP-verification credential, and expiry.
+   - The database update is atomic; the local fallback uses an equivalent compare-and-set.
+   - Only one request can transition the share to `'USED'`; subsequent attempts return `HTTP 410 Gone`.
 
 ---
 
 ## 10. Implementation Details
 ### Backend Microservices
-- `uploadMiddleware.js`: Validates MIME type strictly (`image/jpeg`, `image/png`), rejects PDFs with `INVALID_FILE_TYPE`, enforces 5 MB limit.
+- `uploadMiddleware.js`: Validates MIME type strictly (`image/jpeg`, `image/png`), rejects PDFs with `INVALID_FILE_TYPE`, and enforces a 25 MB limit.
 - `ocrService.js`: Sharp auto-upscales images with width/height $< 1800\text{px}$, converts to grayscale, normalizes contrast, and scales coordinate bounding boxes.
 - `scannerService.js`: Implements triple-token sequence parsing for Aadhaar (`w1 w2 w3`), regex matching for PAN (`[A-Z]{5}\d{4}[A-Z]`), phone, and email, with contextual keyword boosting (`UIDAI`, `AADHAAR`).
 - `maskingService.js`: Renders SVG rectangles with $+4\text{px}$ boundary padding and composites onto the original buffer using `sharp.composite([{ input: svgBuffer }]).png()`.
@@ -169,7 +169,7 @@ PRIVACLOUD AI employs a decoupled three-tier cloud architecture:
 ## 11. Testing, Results and Analysis
 The system underwent rigorous automated testing via `node --test tests/extreme_master.test.js` validating all 26 critical requirements:
 - **Test 1–2:** Authentication & credential rejection.
-- **Test 3–7:** Format validation (JPG/PNG pass, PDF rejected), 5 MB file size limit, 100 MB per-user quota check, and tenant isolation.
+- **Test 3–7:** Format validation (JPG/PNG pass, PDF rejected), 25 MB file size limit, per-user quota check (10 GB default), and tenant isolation.
 - **Test 8–12:** Indian PII pattern detection (Aadhaar, PAN, phone, email) and strict risk classification (HIGH/MEDIUM/LOW).
 - **Test 13–15:** Original preservation and pixel-level black mask verification ($RGBA = [0, 0, 0, 255]$).
 - **Test 16–20:** Recipient email matching, invalid email denial, incorrect OTP rejection, OTP expiration, and 5-attempt brute-force lockdown.

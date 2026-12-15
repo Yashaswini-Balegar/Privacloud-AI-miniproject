@@ -1,7 +1,11 @@
 node_modules/
+
+# Local environment files; keep only the safe templates in version control.
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!**/.env.example
+
 dist/
 dist-ssr/
 *.local
@@ -16,3 +20,23 @@ temp/
 uploads/
 .local_storage/
 backend/.local_storage/
+
+# Local private keys, certificates, and service-account credentials.
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+service-account*.json
+firebase-adminsdk*.json
+.npmrc
+.netrc
+
+# Keep machine-specific VS Code settings local; the shared launch config is safe to commit.
+.vscode/settings.json

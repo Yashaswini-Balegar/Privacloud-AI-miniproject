@@ -1,6 +1,15 @@
 import crypto from 'crypto';
+import dotenv from 'dotenv';
 
-const AUTH_SECRET = process.env.JWT_SECRET || 'privacloud-secure-enclave-secret-token-key-2026';
+dotenv.config();
+
+export function assertAuthSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32 || secret.startsWith('replace-with-')) {
+    throw new Error('JWT_SECRET must be configured with a unique value of at least 32 characters.');
+  }
+  return secret;
+}
 
 /**
  * Hash password with PBKDF2 (SHA-512) and 100,000 iterations
@@ -35,10 +44,11 @@ export function generateAuthToken(user) {
     id: user.id,
     email: user.email,
     name: user.name || user.email.split('@')[0],
+    ver: user.token_version ?? 0,
     exp: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 days TTL
   })).toString('base64url');
 
-  const signature = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  const signature = crypto.createHmac('sha256', assertAuthSecret()).update(payload).digest('base64url');
   return `${payload}.${signature}`;
 }
 
@@ -51,7 +61,7 @@ export function verifyAuthToken(token) {
     const parts = token.split('.');
     if (parts.length !== 2) return null;
     const [payloadB64, signature] = parts;
-    const expectedSig = crypto.createHmac('sha256', AUTH_SECRET).update(payloadB64).digest('base64url');
+    const expectedSig = crypto.createHmac('sha256', assertAuthSecret()).update(payloadB64).digest('base64url');
     
     // Constant-time signature comparison
     if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))) {

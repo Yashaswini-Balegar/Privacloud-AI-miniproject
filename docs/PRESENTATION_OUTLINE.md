@@ -15,7 +15,7 @@
 ### Slide 2: Introduction & Motivation
 - **The Modern Cloud Dilemma:** Millions of users store and share sensitive documents (Aadhaar cards, PAN cards, bills, tax filings) on public cloud drives (Google Drive, Dropbox, OneDrive).
 - **The Risk:** Once a document link is generated, it remains active indefinitely, accessible to anyone who acquires the URL, and exposes unmasked personal identity numbers.
-- **The Vision:** Build a zero-knowledge cloud drive that actively shields identity documents through automated scanning, client-safe opaque redaction, and strict one-time cryptographic transfer.
+- **The Vision:** Build a privacy-aware cloud drive that shields identity documents through automated scanning, opaque redaction, and strict one-time cryptographic transfer.
 
 ---
 
@@ -23,7 +23,7 @@
 - **Lack of Content Awareness:** Traditional cloud drives are passive bit-buckets; they cannot detect or alert users when unmasked identity credentials are being exposed.
 - **Over-Privileged File Sharing:** Recipients often only need to verify document authenticity, not retain permanent unmasked records of 12-digit Aadhaar or PAN identifiers.
 - **Link Leakage & Replay Attacks:** Public links lack single-recipient gating and atomic consumption guarantees, making forwarded links vulnerable to unauthorized scraping.
-- **Target Constraints:** Enforce strict JPG/PNG formats (rejecting unsafe PDF vector layers), 5 MB individual limits, and 100 MB user storage quotas.
+- **Target Constraints:** Enforce JPG/PNG formats (rejecting PDF uploads), a 25 MB individual file limit, and a configurable 10 GB default user storage quota.
 
 ---
 
@@ -91,10 +91,9 @@
 ### Slide 10: Atomic One-Time Download & Concurrency Control
 - **The Concurrency Problem:** Multiple parallel download threads or automated curl scripts attempting to consume the same single-use token simultaneously.
 - **PostgreSQL Atomic Claim (`claim_share_download`):**
-  - Uses `SELECT ... FOR UPDATE` row-level exclusive locks.
-  - Checks `status = 'ACTIVE'`, `expires_at > NOW()`, and `otp_verified = true`.
-  - Atomically updates status to `'USED'` and records `used_at = NOW()` in the same transaction.
-  - Exactly one thread succeeds and streams the masked PNG; all subsequent and concurrent requests return `HTTP 410 Gone`.
+  - Requires the short-lived download credential issued only after OTP verification.
+  - Conditionally updates the share from `VERIFIED` to `USED` while checking credential and link expiry.
+  - Exactly one request succeeds and streams the masked PNG; later or concurrent attempts return `HTTP 410 Gone`.
 
 ---
 
@@ -103,7 +102,7 @@
 - **26 Test Cases Executed & Passed (100% Pass Rate in ~1.05s):**
   - Authentication, credential rejection, and cross-user tenant isolation.
   - JPG/PNG format verification and strict PDF rejection.
-  - 5 MB individual limit and 100 MB vault quota enforcement.
+  - 25 MB individual limit and 10 GB default vault quota enforcement.
   - Aadhaar, PAN, phone, and email detection and risk classification.
   - Pixel-level solid black mask verification.
   - Recipient email mismatch denial, OTP expiration, and 5-attempt brute-force protection.
