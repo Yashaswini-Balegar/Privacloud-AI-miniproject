@@ -119,6 +119,13 @@ ALTER TABLE public.shares ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.security_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.personal_activity_history ENABLE ROW LEVEL SECURITY;
 
+-- Backend audit writes use the Supabase service role. Grant the required table
+-- privileges explicitly; RLS remains enabled for all client roles.
+GRANT ALL PRIVILEGES ON TABLE public.security_events TO service_role;
+GRANT ALL PRIVILEGES ON TABLE public.personal_activity_history TO service_role;
+GRANT ALL PRIVILEGES ON TABLE public.files TO service_role;
+GRANT ALL PRIVILEGES ON TABLE public.shares TO service_role;
+
 -- Files Policies
 DROP POLICY IF EXISTS "Users can view their own files" ON public.files;
 CREATE POLICY "Users can view their own files"
